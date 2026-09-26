@@ -151,6 +151,12 @@ def _attach(pince, pid_or_name: str, force: bool = False) -> dict:
             "pass a numeric pid or a process-name substring (see list_processes)",
         )
     matches = utils.search_processes(needle)
+    if needle.isdigit():
+        # An exact pid wins even when the digits also appear in other process
+        # names (e.g. searching pid "100" also matches "kworker/100:0").
+        exact = [entry for entry in matches if entry[0] == needle]
+        if exact:
+            matches = exact
     if not matches:
         raise CheatStudioError(
             f"no process matches '{needle}'",

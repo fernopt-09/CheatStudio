@@ -108,6 +108,33 @@ def test_attach_no_match(fresh_state):
     assert "list_processes" in result["corrective_action"]
 
 
+def test_attach_exact_pid_wins_over_name_matches(fresh_state):
+    pince = make_fake_pince()
+    pince.utils.processes = [("100", "kazah", "sleep"), ("1100", "root", "kworker/100:0")]
+    result = _attach(pince, pid_or_name="100")
+    assert result["success"] is True
+    assert result["pid"] == 100
+
+
+def test_attach_digit_needle_without_exact_pid_disambiguates(fresh_state):
+    pince = make_fake_pince()
+    pince.utils.processes = [
+        ("1100", "root", "kworker/100:0"),
+        ("2100", "root", "kworker/100:1"),
+    ]
+    result = _attach(pince, pid_or_name="100")
+    assert result["success"] is False
+    assert [c["pid"] for c in result["candidates"]] == [1100, 2100]
+
+
+def test_attach_digit_needle_single_name_match_attaches(fresh_state):
+    pince = make_fake_pince()
+    pince.utils.processes = [("1100", "root", "kworker/100:0")]
+    result = _attach(pince, pid_or_name="100")
+    assert result["success"] is True
+    assert result["pid"] == 1100
+
+
 def test_attach_empty_query(fresh_state):
     result = _attach(make_fake_pince(), pid_or_name="  ")
     assert result["success"] is False and "empty" in result["error"]
