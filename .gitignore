@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Local runtime artifacts
+*.log
+
+# Editors & agent tooling
+.idea/
+.vscode/
+*.swp
+.zcode/
