@@ -106,3 +106,57 @@ def test_ensure_extracted_broken_appimage_fails(tmp_path):
 def test_missing_core_dependencies_is_empty_in_dev_env():
     # The uv venv ships all libpince runtime deps; if this fails, pyproject drifted.
     assert missing_core_dependencies() == []
+
+
+def test_preconfigure_pince_logger_adds_stderr_handler(monkeypatch):
+    import logging
+    import sys
+
+    from cheatstudio import pince_bootstrap as bs
+
+    logger = logging.getLogger("PINCE")
+    monkeypatch.setattr(logger, "handlers", [])
+    bs._preconfigure_pince_logger()
+    assert len(logger.handlers) == 1
+    handler = logger.handlers[0]
+    assert isinstance(handler, logging.StreamHandler)
+    assert handler.stream is sys.stderr  # never stdout: that is the MCP transport
+    assert logger.propagate is False
+
+
+def test_preconfigure_pince_logger_respects_existing_handlers(monkeypatch):
+    import logging
+
+    from cheatstudio import pince_bootstrap as bs
+
+    logger = logging.getLogger("PINCE")
+    existing = logging.NullHandler()
+    monkeypatch.setattr(logger, "handlers", [existing])
+    bs._preconfigure_pince_logger()
+    assert logger.handlers == [existing]  # early return, nothing appended
+
+
+def test_prepare_preconfigures_logger_before_libpince_import(monkeypatch, tmp_path):
+    """The logger fix must run before importlib touches any libpince module."""
+    from cheatstudio import pince_bootstrap as bs
+    from cheatstudio.pince_locator import LocatorTrace, PinceInstall
+
+    libpince = tmp_path / "libpince"
+    libpince.mkdir()
+    (libpince / "debugcore.py").write_text("# fake\n", encoding="utf-8")
+    install = PinceInstall("tree", tmp_path, libpince, None, "test")
+    monkeypatch.setattr(bs, "missing_core_dependencies", lambda: [])
+    monkeypatch.setattr(bs, "find_pince", lambda: (install, LocatorTrace()))
+
+    order: list[str] = []
+    monkeypatch.setattr(bs, "_preconfigure_pince_logger", lambda: order.append("preconfig"))
+
+    def fake_import(name):
+        order.append(name)
+        raise ImportError("stop the bootstrap here")
+
+    monkeypatch.setattr(bs.importlib, "import_module", fake_import)
+    with pytest.raises(BootstrapError):
+        bs.prepare_pince_runtime(make_settings(tmp_path))
+    assert "preconfig" in order
+    assert order.index("preconfig") < order.index("libpince.debugcore")

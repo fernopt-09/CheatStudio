@@ -61,9 +61,31 @@ def missing_core_dependencies() -> list[str]:
     return missing
 
 
+def _preconfigure_pince_logger() -> None:
+    """Pre-arm libpince's "PINCE" logger BEFORE any libpince import.
+
+    libpince/utils.py runs ``__init_logging()`` at import time: unless the
+    logger already has handlers, it attaches ``FileHandler("/var/log/pince.log")``
+    (PermissionError for non-root on a clean system) and ``StreamHandler(sys.stdout)``
+    — and our ``sys.stdout`` is the MCP transport fd, so every libpince log
+    record would corrupt the JSON-RPC stream. Its early-return guard
+    (``if len(logger.handlers) != 0``) makes this pre-configuration authoritative.
+    """
+    pince_logger = logging.getLogger("PINCE")
+    if pince_logger.handlers:
+        return
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("[%(levelname)s][%(funcName)s] %(message)s"))
+    handler.setLevel(logging.INFO)  # libpince logs at DEBUG; INFO keeps stderr readable
+    pince_logger.addHandler(handler)
+    pince_logger.setLevel(logging.DEBUG)
+    pince_logger.propagate = False
+
+
 def prepare_pince_runtime(settings: Settings, trace: list[str] | None = None) -> PinceRuntime:
     """Locate PINCE, make libpince importable and import the core modules."""
     tr = trace if trace is not None else []
+    _preconfigure_pince_logger()
 
     missing = missing_core_dependencies()
     if missing:
