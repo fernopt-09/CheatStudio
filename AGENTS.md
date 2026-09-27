@@ -45,7 +45,8 @@ before coding against them — PINCE has no API stability guarantees.
   `check_environment`).
 - One task per commit, conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
   Self-review the diff (ruff + re-read) before committing.
-- Roadmap lives in git history + this file's phase list: T0 skeleton, T1 locator, T2 bootstrap
-  + server skeleton, T3 session/state + process tools, T4 memory tools, T5 scanner, T6 freeze
-  + tables (.CT/.pct) + C-trainer baker + server state, T7 docs/skills/prompts, T8 debug tools,
-  T9 disasm/patch/inject, T10 live E2E.
+- Roadmap lived in git history + this file's phase list; **v0.1.0 ships all of it**:
+  T0 skeleton, T1 locator, T2 bootstrap + server, T3 state/process, T4 memory, T5 scanner,
+  T6 freeze + tables + trainer baker, T7 docs/skills/prompts/resources, T8 debug tools,
+  T9 disasm/patch/alloc/inject/speedhack, T10 live E2E matrix + release polish.
+  Next work starts from a fresh task list here.

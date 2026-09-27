@@ -40,12 +40,16 @@ exposes it as MCP tools — no GUI required.
 
 ```bash
 uv sync
-uv run pytest                                  # 250+ unit tests (no real PINCE needed)
+uv run pytest                                  # 300+ unit tests (no real PINCE needed)
 uv run cheatstudio                             # start the MCP server on stdio
 ```
 
-Live smoke scripts against the compiled victim (`tests/live/target.c`) validate every phase
-before it ships; the dedicated opt-in live test suite lands with T10.
+Opt-in live E2E (builds the victim from `tests/live/target.c`, spawns it under gdb and walks
+the whole RE cycle — scanning, freezing, trainer baking, NOP-patching, breakpoints, caves):
+
+```bash
+CHEATSTUDIO_LIVE=1 uv run pytest tests/live/test_e2e_matrix.py -v
+```
 
 ### Running under sudo (attach to already-running processes)
 

@@ -11,6 +11,11 @@ build/
 # Local runtime artifacts
 *.log
 
+# Compiled live-test artifacts (rebuild with: cc -g -O0 tests/live/target.c -o tests/live/target)
+tests/live/target
+tests/live/*.trainer
+*.complete
+
 # Editors & agent tooling
 .idea/
 .vscode/
