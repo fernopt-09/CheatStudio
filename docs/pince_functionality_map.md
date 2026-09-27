@@ -114,6 +114,18 @@ unless noted), **S** = requires STOPPED, **R** = requires not-DRIVING,
 | 40 | `modify_breakpoint` | A | enable/disable/condition via BREAKPOINT_MODIFY |
 | 41 | `delete_breakpoint` | A | libpince resolves chained slots itself |
 | 42 | `find_what_accesses` | A | track_watchpoint (FIND_CODE) → run window → interrupt → harvest → delete → restore state |
+| 43 | `disassemble` | A | capstone over /proc/pid/mem reads; no stop needed |
+| 44 | `assemble` | A | keystone via libpince utils (needs the runtime for arch) |
+| 45 | `search_instructions` | A | linear sweep of executable regions, budget-capped |
+| 46 | `nop_instruction` | A | libpince journal (modified_instructions_dict) + read-back verify |
+| 47 | `patch_instruction` | A | modify_instruction + verify |
+| 48 | `restore_instruction` | A | journal pop + verify |
+| 49 | `list_patches` | A | get_modified_instructions() view |
+| 50 | `allocate_memory` (tool) | A | allocate_cave (exec) or malloc-backed allocate_memory (data) |
+| 51 | `free_memory` (tool) | A | free_memory, then free_cave fallback |
+| 52 | `inject_so` | A | gdb dlopen injection |
+| 53 | `set_speed` | A | LinuxSpeedhack/WineSpeedhack.set_speed; hooks installed on first call |
+| 54 | `send_gdb_command` | A | Gated by CHEATSTUDIO_ALLOW_RAW_GDB=1 |
 
 Freeze/table/trainer registry-only tools deliberately have **no** target
 guard: preparing a table offline and attaching later is a supported flow.

@@ -65,6 +65,66 @@ _ON_HIT_TEXT = {
 }
 _HARDWARE_SLOTS = 4  # x86 debug registers
 
+# --- capstone/keystone fakes (T9) ------------------------------------------
+
+FakeInsn = namedtuple("FakeInsn", "address size mnemonic op_str bytes")
+
+_MNEMONIC_BY_BYTE = {0x89: "mov", 0x03: "add", 0x90: "nop", 0xFF: "inc", 0xC3: "ret"}
+
+
+class FakeCapstone:
+    """Decodes a fixed 2-byte-per-instruction stream deterministically.
+
+    The first byte picks the mnemonic, the second is padding. disasm() yields
+    FakeInsn records (with bytes), disasm_lite() yields the classic
+    (address, size, mnemonic, op_str) tuples.
+    """
+
+    def _decode(self, code, address):
+        for index in range(0, len(code) - 1, 2):
+            chunk = code[index : index + 2]
+            yield (
+                address + index,
+                2,
+                _MNEMONIC_BY_BYTE.get(chunk[0], "bad"),
+                "fake, operands",
+                chunk,
+            )
+
+    def disasm(self, code, address, count=None):
+        for position, record in enumerate(self._decode(code, address)):
+            addr, size, mnemonic, op_str, chunk = record
+            if count is not None and position >= count:
+                return
+            yield FakeInsn(addr, size, mnemonic, op_str, chunk)
+
+    def disasm_lite(self, code, address, count=None):
+        for position, record in enumerate(self._decode(code, address)):
+            if count is not None and position >= count:
+                return
+            yield record[:4]
+
+
+class FakeKeystoneResult:
+    def __init__(self) -> None:
+        self.result: tuple[list[int], int] | None = ([0x90, 0x90], 2)
+
+    def __call__(self, instructions, address):
+        if self.result is None:
+            raise FakeKsError("invalid instruction")
+        return self.result
+
+
+class FakeKsError(Exception):
+    pass
+
+
+FAKE_KS = FakeKeystoneResult()
+
+
+def fake_assemble(instructions, address, inferior_arch):
+    return FAKE_KS(instructions, address)
+
 
 class SCAN_INDEX:
     INT_ANY = 0
@@ -502,6 +562,16 @@ class PointerChainResult:
         self.pointer_chain: list[int] = []
 
 
+class FakeSpeedhackModule:
+    """Duck-typed libpince.speedhack module namespace."""
+
+    def __init__(self) -> None:
+        self.linux = FakeSpeedhack("Linux")
+        self.wine = FakeSpeedhack("Wine")
+        self.LinuxSpeedhack = lambda: self.linux
+        self.WineSpeedhack = lambda: self.wine
+
+
 class FakeTypedefs:
     VALUE_REPR = VALUE_REPR
     INFERIOR_ARCH = INFERIOR_ARCH
@@ -524,6 +594,30 @@ class FakeMemFile(io.BytesIO):
 
     def close(self) -> None:  # noqa: D102 — deliberately a no-op
         pass
+
+
+class FakeSpeedhack:
+    """Duck-typed libpince speedhack: installs on first set_speed."""
+
+    def __init__(self, kind: str = "Linux") -> None:
+        self.kind = kind
+        self.speeds: list[float] = []
+        self.result = True
+        self.installed = False
+        self.resets = 0
+
+    def is_installed(self):
+        return self.installed
+
+    def set_speed(self, speed):
+        self.speeds.append(float(speed))
+        if self.result:
+            self.installed = True
+        return self.result
+
+    def reset(self):
+        self.resets += 1
+        self.installed = False
 
 
 class FakeDebugcore:
@@ -569,6 +663,17 @@ class FakeDebugcore:
         self.stacktrace = [["0x40123b <main>", "0x7ffdffffdfe0(rsp+0x0)"]]
         self.track_info: object = {}  # get_track_watchpoint_info returns this verbatim
         self.track_was_interrupted = False
+        # --- disasm/patch/alloc/inject (T9) ---
+        self.current_process_identity = (-1, "start-time")
+        self._modified_instructions: dict[int, str] = {}
+        self._allocations: dict[str, tuple[int, int]] = {}
+        self._caves: dict[str, tuple[int, int]] = {}
+        self._alloc_cursor = 0x6000000
+        self._cave_cursor = 0x5000000
+        self.inject_result = True
+        self.inject_calls: list[str] = []
+        self.send_command_calls: list[str] = []
+        self.send_command_result: object = "fake gdb output"
 
     def mem_write(self, address: int, data: bytes) -> None:
         self.mem.seek(address)
@@ -586,6 +691,7 @@ class FakeDebugcore:
             self.gdb_initialized = True
             self.currentpid = pid
             self.inferior_status = INFERIOR_STOPPED
+            self.current_process_identity = (pid, "start-time")
         return self.attach_result
 
     def create_process(self, process_path, args="", ld_preload_path=""):
@@ -807,6 +913,87 @@ class FakeDebugcore:
         self.calls.append(("get_track_watchpoint_info", list(watchpoint_list)))
         return self.track_info
 
+    # --- disasm / patch journal / allocation / injection (T9) ---
+    def _identity_table(self):
+        # libpince keys the journal by current_process_identity
+        return self._modified_instructions
+
+    def nop_instruction(self, start_address, length):
+        self.calls.append(("nop_instruction", start_address, length))
+        old = self.mem_read_bytes(start_address, length)
+        table = self._identity_table()
+        if start_address not in table:
+            table[start_address] = old.hex(" ")
+        self.mem_write_bytes(start_address, b"\x90" * length)
+
+    def modify_instruction(self, start_address, array_of_bytes):
+        self.calls.append(("modify_instruction", start_address, array_of_bytes))
+        data = bytes.fromhex(array_of_bytes.replace(" ", ""))
+        old = self.mem_read_bytes(start_address, len(data))
+        table = self._identity_table()
+        if start_address not in table:
+            table[start_address] = old.hex(" ")
+        self.mem_write_bytes(start_address, data)
+
+    def restore_instruction(self, start_address):
+        self.calls.append(("restore_instruction", start_address))
+        table = self._identity_table()
+        aob = table.pop(start_address, None)
+        if aob is None:
+            return
+        self.mem_write_bytes(start_address, bytes.fromhex(aob.replace(" ", "")))
+
+    def get_modified_instructions(self):
+        self.calls.append(("get_modified_instructions",))
+        return dict(self._identity_table())
+
+    def mem_read_bytes(self, address, length):
+        self.mem.seek(address)
+        data = self.mem.read(length)
+        if len(data) < length:
+            data = data + b"\x00" * (length - len(data))  # journal needs a full snapshot
+        return data
+
+    def mem_write_bytes(self, address, data):
+        self.mem.seek(address)
+        self.mem.write(data)
+
+    def allocate_memory(self, size, name=None):
+        self.calls.append(("allocate_memory", size, name))
+        if size == 0:
+            return 0
+        if name is None:
+            name = f"auto{len(self._allocations) + 1}"
+        self._alloc_cursor += 0x100
+        self._allocations[name] = (self._alloc_cursor, size)
+        return self._alloc_cursor
+
+    def free_memory(self, name):
+        self.calls.append(("free_memory", name))
+        return self._allocations.pop(name, None) is not None
+
+    def allocate_cave(self, size, name=None, near=None):
+        self.calls.append(("allocate_cave", size, name, near))
+        if name is None:
+            name = f"auto{len(self._caves) + 1}"
+        self._cave_cursor += 0x1000
+        self._caves[name] = (self._cave_cursor, size)
+        return self._cave_cursor
+
+    def free_cave(self, name):
+        self.calls.append(("free_cave", name))
+        return self._caves.pop(name, None) is not None
+
+    def inject_so(self, library_path):
+        self.calls.append(("inject_so", library_path))
+        self.inject_calls.append(library_path)
+        return self.inject_result
+
+    def send_command(self, command, **kwargs):
+        self.calls.append(("send_command", command, dict(kwargs)))
+        self.send_command_calls.append(command)
+        return self.send_command_result
+
     # --- expressions ---
     def examine_expression(self, expression: str):
         self.calls.append(("examine_expression", expression))
@@ -820,6 +1007,10 @@ class FakeDebugcore:
 
 
 class FakeUtils:
+    cs_64 = FakeCapstone()
+    cs_32 = FakeCapstone()
+    assemble = staticmethod(fake_assemble)
+
     def __init__(self, processes=None) -> None:
         self.processes = processes or [
             ("100", "kazah", "sleep"),
@@ -903,5 +1094,6 @@ def make_fake_pince(**extra) -> SimpleNamespace:
         utils=FakeUtils(),
         typedefs=FakeTypedefs(),
         scancore=FakeScancore(),
+        speedhack=FakeSpeedhackModule(),
         **extra,
     )

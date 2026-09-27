@@ -1,6 +1,6 @@
 # cheatstudio tool catalog
 
-All 42 tools. Every tool returns `{"success": bool, ...}` and, on failure,
+All 54 tools. Every tool returns `{"success": bool, ...}` and, on failure,
 an `error` plus a `corrective_action` naming the fix. Addresses are
 `0x...` | `module+offset` | gdb expression unless stated otherwise.
 Types everywhere: `int8..int64`, `uint8..uint64`, `float`, `double`,
@@ -105,3 +105,30 @@ is mandatory.
 | `modify_breakpoint(id, action, condition="")` | A | action enable/disable/condition (full gdb conditions: `"$rax>0 && $rbp<0"`) |
 | `delete_breakpoint(id)` | A | Chained watchpoint slots die together |
 | `find_what_accesses(addr, mode="write", duration=3.0, length=4)` | A | CE "find out what accesses this": FIND_CODE watchpoint → target runs for `duration` (0.1..30 s) → per-PC hit counts with registers + disassembly, watchpoints removed, target state restored. Works from RUNNING and STOPPED alike |
+
+## Disasm & patch (7) — capstone/keystone, journaled patching
+
+| Tool | Guard | Purpose |
+|---|---|---|
+| `disassemble(addr_or_expr, count=16, cap 256)` | A | Capstone decode straight from /proc/<pid>/mem; works while RUNNING |
+| `assemble(instructions, addr="0x0")` | A | Keystone (intel dialect), `;`/newline separators; addr matters for RIP-relative encodings |
+| `search_instructions(pattern, max_results=50, module=None)` | A | Regex over linear sweeps of executable regions (32 MB budget); narrow with `module` |
+| `nop_instruction(addr, count=None)` | A | Without count decodes the instruction to keep boundaries; journaled + read-back-verified |
+| `patch_instruction(addr, aob)` | A | Replace bytes with a hex string ("90 90 48 31 c0"); journaled + verified |
+| `restore_instruction(addr)` | A | Put the journaled original bytes back |
+| `list_patches()` | A | address, original bytes, current bytes |
+
+## Alloc & inject (3)
+
+| Tool | Guard | Purpose |
+|---|---|---|
+| `allocate_memory(size, executable=True, name=None)` | A | executable → code cave (mmap), else heap (malloc); auto-named `cs_N` when name omitted — keep the name for free_memory |
+| `free_memory(name)` | A | Tries the cave registry, then the heap registry |
+| `inject_so(path)` | A | dlopen-injects a .so via gdb; path is on the target's filesystem |
+
+## Advanced (2)
+
+| Tool | Guard | Purpose |
+|---|---|---|
+| `set_speed(speed)` | A | Speedhack multiplier 0.1..100 (0.5 slow-mo, 1.0 normal). First call installs hooks (code patches!) into the target; later calls just rebase |
+| `send_gdb_command(command)` | A | Raw gdb CLI — DISABLED unless the server runs with `CHEATSTUDIO_ALLOW_RAW_GDB=1`; can break or kill the session |

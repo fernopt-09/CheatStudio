@@ -164,7 +164,7 @@ def test_debug_session_prompt(mcp):
 
 
 def test_release_server_registers_everything():
-    # the shipping instance: 42 tools + 3 resources + 4 prompts
+    # the shipping instance: 54 tools + 3 resources + 4 prompts
     from cheatstudio.server import mcp as server_mcp
 
     async def run():
@@ -175,6 +175,6 @@ def test_release_server_registers_everything():
             return len(tools), {str(r.uri) for r in resources}, {p.name for p in prompts}
 
     tools_n, uris, names = asyncio.run(run())
-    assert tools_n == 42
+    assert tools_n == 54
     assert uris == RESOURCE_URIS
     assert names == PROMPT_NAMES
