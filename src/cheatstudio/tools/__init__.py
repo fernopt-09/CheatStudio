@@ -10,6 +10,7 @@ log = logging.getLogger(__name__)
 def register_all(mcp) -> None:
     """Register every tool module; a failing module must not kill the server."""
     from . import (
+        debug,
         environment,
         freeze,
         memory,
@@ -31,6 +32,7 @@ def register_all(mcp) -> None:
         freeze,
         table,
         trainer,
+        debug,
     ):
         try:
             module.register(mcp)

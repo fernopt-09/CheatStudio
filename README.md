@@ -5,8 +5,9 @@ Linux processes, built on top of [PINCE](https://github.com/korcankaraokcu/PINCE
 Cheat Engine analog). The server imports PINCE's Qt-free core library `libpince` directly and
 exposes it as MCP tools — no GUI required.
 
-- **34 tools**: process attach, memory read/write, value scanning (libmemscan), freeze engine,
-  cross-format cheat tables, standalone C-trainer baking — plus environment diagnostics.
+- **42 tools**: process attach, memory read/write, value scanning (libmemscan), freeze engine,
+  cross-format cheat tables, standalone C-trainer baking, breakpoints/watchpoints, registers,
+  stack and find-what-accesses — plus environment diagnostics.
 - **3 resources** (`state://current`, `table://current`, `env://status`): one-call context
   snapshots.
 - **4 prompts**: `recon-process`, `find-value`, `bake-trainer-workflow`, `debug-session` —
@@ -91,7 +92,7 @@ Non-root (only `create_process` targets) — drop sudo:
 { "command": "/home/kazah/Projects/CheatStudio/.venv/bin/cheatstudio" }
 ```
 
-## Tool catalog (34)
+## Tool catalog (42)
 
 | Group | Tools |
 |---|---|
@@ -103,6 +104,7 @@ Non-root (only `create_process` targets) — drop sudo:
 | Freeze (5) | `freeze_add`, `freeze_remove`, `freeze_list`, `freeze_set_value`, `freeze_toggle` |
 | Table (5) | `table_save`, `table_load`, `table_import_ce`, `table_import_pince`, `table_clear` |
 | Trainer (1) | `bake_trainer` |
+| Debug (8) | `get_registers`, `get_stack_trace`, `add_breakpoint`, `add_watchpoint`, `list_breakpoints`, `modify_breakpoint`, `delete_breakpoint`, `find_what_accesses` |
 
 Full signatures and guards: `skills/cheatstudio/references/tool-catalog.md`; the state machine
 behind the guards: `docs/pince_functionality_map.md`.

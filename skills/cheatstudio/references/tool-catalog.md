@@ -1,6 +1,6 @@
 # cheatstudio tool catalog
 
-All 34 tools. Every tool returns `{"success": bool, ...}` and, on failure,
+All 42 tools. Every tool returns `{"success": bool, ...}` and, on failure,
 an `error` plus a `corrective_action` naming the fix. Addresses are
 `0x...` | `module+offset` | gdb expression unless stated otherwise.
 Types everywhere: `int8..int64`, `uint8..uint64`, `float`, `double`,
@@ -92,3 +92,16 @@ changes or detaches.
 
 `process_name` defaults to the attached target's name; without a session it
 is mandatory.
+
+## Debug (8) — gdb-backed; registers/stack need STOPPED
+
+| Tool | Guard | Purpose |
+|---|---|---|
+| `get_registers(include_float=False)` | S | General + flags (+ segment) registers; `include_float` adds xmm. Returns `rip`/`rsp` top-level |
+| `get_stack_trace(max_frames=20, cap 50)` | S | Frames parsed from libpince's backtrace: return address, symbol, frame location |
+| `add_breakpoint(expr, type="hardware")` | A | Works on RUNNING (temporary interruption). libpince falls back to software when the 4 hw slots are busy; the response reports what gdb actually set |
+| `add_watchpoint(expr, length=4, mode="write")` | A | mode write/read/both (access). Ranges over 8 bytes split into hardware-slot chains (`chained_ids`). The target STOPS at the next matching access |
+| `list_breakpoints()` | A | id, gdb type (hardware flag), enabled, address, size, on-hit action, hit count, condition |
+| `modify_breakpoint(id, action, condition="")` | A | action enable/disable/condition (full gdb conditions: `"$rax>0 && $rbp<0"`) |
+| `delete_breakpoint(id)` | A | Chained watchpoint slots die together |
+| `find_what_accesses(addr, mode="write", duration=3.0, length=4)` | A | CE "find out what accesses this": FIND_CODE watchpoint → target runs for `duration` (0.1..30 s) → per-PC hit counts with registers + disassembly, watchpoints removed, target state restored. Works from RUNNING and STOPPED alike |

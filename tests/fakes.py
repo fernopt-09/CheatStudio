@@ -24,6 +24,46 @@ STOP_REASON_PAUSE = 1
 tuple_region_info = namedtuple("tuple_region_info", "start end perms file_name region_index")
 tuple_examine_expression = namedtuple("tuple_examine_expression", "all address symbol")
 FakeMatchView = namedtuple("FakeMatchView", "index address data_type match_info stored_value")
+tuple_breakpoint_info = namedtuple(
+    "tuple_breakpoint_info",
+    "number breakpoint_type disp enabled address size on_hit hit_count enable_count condition",
+)
+
+
+class BREAKPOINT_TYPE:
+    HARDWARE = 1
+    SOFTWARE = 2
+
+
+class WATCHPOINT_TYPE:
+    WRITE_ONLY = 1
+    READ_ONLY = 2
+    BOTH = 3
+
+
+class BREAKPOINT_ON_HIT:
+    BREAK = 1
+    FIND_CODE = 2
+    FIND_ADDR = 3
+    TRACE = 4
+
+
+class BREAKPOINT_MODIFY:
+    CONDITION = 1
+    ENABLE = 2
+    DISABLE = 3
+    ENABLE_ONCE = 4
+    ENABLE_COUNT = 5
+    ENABLE_DELETE = 6
+
+
+_ON_HIT_TEXT = {
+    BREAKPOINT_ON_HIT.BREAK: "Break",
+    BREAKPOINT_ON_HIT.FIND_CODE: "Find Code",
+    BREAKPOINT_ON_HIT.FIND_ADDR: "Find Address",
+    BREAKPOINT_ON_HIT.TRACE: "Trace",
+}
+_HARDWARE_SLOTS = 4  # x86 debug registers
 
 
 class SCAN_INDEX:
@@ -472,6 +512,10 @@ class FakeTypedefs:
     StringValueType = FakeStringValueType
     PointerChainRequest = PointerChainRequest
     PointerChainResult = PointerChainResult
+    BREAKPOINT_TYPE = BREAKPOINT_TYPE
+    WATCHPOINT_TYPE = WATCHPOINT_TYPE
+    BREAKPOINT_ON_HIT = BREAKPOINT_ON_HIT
+    BREAKPOINT_MODIFY = BREAKPOINT_MODIFY
 
 
 class FakeMemFile(io.BytesIO):
@@ -504,6 +548,27 @@ class FakeDebugcore:
         self.create_result = True
         self.mem = FakeMemFile()
         self.symbols: dict[str, tuple] = {}  # expr -> (all, address, symbol)
+        # --- debug (T8) ---
+        self.breakpoint_on_hit_dict: dict[str, int] = {}
+        self.chained_breakpoints: list[list[int]] = []
+        self._breakpoint_seq = 0
+        self._breakpoints: dict[str, dict] = {}
+        self.registers = {
+            "rax": "0x1000",
+            "rbx": "0x0",
+            "rcx": "0x10",
+            "rdx": "0x3e8",
+            "rsi": "0x0",
+            "rdi": "0x1",
+            "rbp": "0x7ffd00000000",
+            "rsp": "0x7ffdffffe000",
+            "rip": "0x40119b",
+            "rflags": "0x246",
+        }
+        self.float_registers = {"xmm0": "(float)1.0, 2.0, 3.0, 4.0"}
+        self.stacktrace = [["0x40123b <main>", "0x7ffdffffdfe0(rsp+0x0)"]]
+        self.track_info: object = {}  # get_track_watchpoint_info returns this verbatim
+        self.track_was_interrupted = False
 
     def mem_write(self, address: int, data: bytes) -> None:
         self.mem.seek(address)
@@ -617,6 +682,130 @@ class FakeDebugcore:
     def aob_scan(self, pattern, writable=None, executable=None, limit=1000):
         self.calls.append(("aob_scan", pattern, writable, executable, limit))
         return list(getattr(self, "aob_hits", []))[:limit]
+
+    # --- debug (T8) ---
+    def read_registers(self):
+        self.calls.append(("read_registers",))
+        return dict(self.registers)
+
+    def read_float_registers(self):
+        self.calls.append(("read_float_registers",))
+        return dict(self.float_registers)
+
+    def get_stacktrace_info(self):
+        self.calls.append(("get_stacktrace_info",))
+        return [list(frame) for frame in self.stacktrace]
+
+    def _bp_record(self, expression, breakpoint_type, on_hit, size):
+        self._breakpoint_seq += 1
+        number = str(self._breakpoint_seq)
+        self._breakpoints[number] = {
+            "expr": expression,
+            "type": "hw breakpoint" if breakpoint_type == BREAKPOINT_TYPE.HARDWARE
+            else "hw-watchpoint" if size > 1 else "breakpoint",
+            "enabled": "y",
+            "address": expression,
+            "size": size,
+            "on_hit": on_hit,
+            "times": 0,
+            "cond": "",
+        }
+        self.breakpoint_on_hit_dict[number] = on_hit
+        return number
+
+    def add_breakpoint(self, expression, breakpoint_type=BREAKPOINT_TYPE.HARDWARE, on_hit=1):
+        self.calls.append(("add_breakpoint", expression, breakpoint_type))
+        if isinstance(expression, str):
+            try:
+                int(expression, 0)
+            except ValueError:
+                if expression not in self.symbols:
+                    return None
+        for record in self._breakpoints.values():
+            if record["expr"] == expression and record["enabled"] == "y":
+                return None  # duplicate in range, mirrors libpince
+        return int(self._bp_record(expression, breakpoint_type, on_hit, 1))
+
+    def add_watchpoint(self, expression, length=4, watchpoint_type=3, on_hit=1):
+        self.calls.append(("add_watchpoint", expression, length, watchpoint_type))
+        slots = max(1, (int(length) + 7) // 8)  # libpince splits into 8-byte chunks
+        used = sum(
+            1 for record in self._breakpoints.values() if record["type"].startswith("hw")
+        )
+        if used + slots > _HARDWARE_SLOTS:  # mirrors hardware_breakpoint_available()
+            return None
+        numbers = [
+            self._bp_record(expression, BREAKPOINT_TYPE.HARDWARE, on_hit, min(length, 8))
+            for _ in range(slots)
+        ]
+        if slots > 1:
+            self.chained_breakpoints.append([int(number) for number in numbers])
+        return numbers
+
+    def get_breakpoint_info(self):
+        self.calls.append(("get_breakpoint_info",))
+        result = []
+        for number, record in self._breakpoints.items():
+            result.append(
+                tuple_breakpoint_info(
+                    number=number,
+                    breakpoint_type=record["type"],
+                    disp="keep",
+                    enabled=record["enabled"],
+                    address=record["address"],
+                    size=record["size"],
+                    on_hit=_ON_HIT_TEXT.get(record["on_hit"], "Unknown"),
+                    hit_count=str(record["times"]),
+                    enable_count="",
+                    condition=record["cond"],
+                )
+            )
+        return result
+
+    def modify_breakpoint(self, breakpoint_number, modify_what, condition=None, count=None):
+        self.calls.append(("modify_breakpoint", breakpoint_number, modify_what, condition))
+        number = str(breakpoint_number)
+        if number not in self._breakpoints:
+            return False
+        if modify_what == BREAKPOINT_MODIFY.ENABLE:
+            self._breakpoints[number]["enabled"] = "y"
+        elif modify_what == BREAKPOINT_MODIFY.DISABLE:
+            self._breakpoints[number]["enabled"] = "n"
+        elif modify_what == BREAKPOINT_MODIFY.CONDITION:
+            self._breakpoints[number]["cond"] = condition or ""
+        else:
+            return False
+        return True
+
+    def delete_breakpoint(self, breakpoint_number):
+        self.calls.append(("delete_breakpoint", breakpoint_number))
+        number = str(breakpoint_number)
+        deletion_list = [number]
+        chained_index = None
+        for index, chain in enumerate(self.chained_breakpoints):
+            if int(number) in chain:
+                deletion_list = [str(item) for item in chain]
+                chained_index = index
+                break
+        for item in deletion_list:
+            if item not in self._breakpoints:
+                return False
+        for item in deletion_list:
+            self._breakpoints.pop(item)
+            self.breakpoint_on_hit_dict.pop(item, None)
+        if chained_index is not None:
+            del self.chained_breakpoints[chained_index]
+        return True
+
+    def track_watchpoint(self, expression, length, watchpoint_type):
+        self.calls.append(("track_watchpoint", expression, length, watchpoint_type))
+        return self.add_watchpoint(
+            expression, length, watchpoint_type, on_hit=BREAKPOINT_ON_HIT.FIND_CODE
+        )
+
+    def get_track_watchpoint_info(self, watchpoint_list):
+        self.calls.append(("get_track_watchpoint_info", list(watchpoint_list)))
+        return self.track_info
 
     # --- expressions ---
     def examine_expression(self, expression: str):

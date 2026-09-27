@@ -106,6 +106,14 @@ unless noted), **S** = requires STOPPED, **R** = requires not-DRIVING,
 | 32 | `table_import_pince` | — | Explicit PINCE .pct import |
 | 33 | `table_clear` | — | Registry-only |
 | 34 | `bake_trainer` | — | Uses the registry; module mapping improves with a session |
+| 35 | `get_registers` | S | Values exist only while gdb holds the target |
+| 36 | `get_stack_trace` | S | Same as above |
+| 37 | `add_breakpoint` | A | Wrapped in a temporary interruption ourselves (libpince does NOT decorate it); hw→sw fallback inside libpince |
+| 38 | `add_watchpoint` | A | libpince IS decorated; ranges >8 bytes split into slot chains |
+| 39 | `list_breakpoints` | A | Parsed from gdb `-break-list` |
+| 40 | `modify_breakpoint` | A | enable/disable/condition via BREAKPOINT_MODIFY |
+| 41 | `delete_breakpoint` | A | libpince resolves chained slots itself |
+| 42 | `find_what_accesses` | A | track_watchpoint (FIND_CODE) → run window → interrupt → harvest → delete → restore state |
 
 Freeze/table/trainer registry-only tools deliberately have **no** target
 guard: preparing a table offline and attaching later is a supported flow.
