@@ -9,9 +9,29 @@ log = logging.getLogger(__name__)
 
 def register_all(mcp) -> None:
     """Register every tool module; a failing module must not kill the server."""
-    from . import environment, memory, modules, process, scanner
+    from . import (
+        environment,
+        freeze,
+        memory,
+        modules,
+        process,
+        scanner,
+        server_state,
+        table,
+        trainer,
+    )
 
-    for module in (environment, process, memory, modules, scanner):
+    for module in (
+        environment,
+        server_state,
+        process,
+        memory,
+        modules,
+        scanner,
+        freeze,
+        table,
+        trainer,
+    ):
         try:
             module.register(mcp)
         except Exception:  # noqa: BLE001 — registration problems are logged, not fatal

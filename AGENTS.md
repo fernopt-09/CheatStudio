@@ -47,4 +47,5 @@ before coding against them — PINCE has no API stability guarantees.
   Self-review the diff (ruff + re-read) before committing.
 - Roadmap lives in git history + this file's phase list: T0 skeleton, T1 locator, T2 bootstrap
   + server skeleton, T3 session/state + process tools, T4 memory tools, T5 scanner, T6 freeze
-  + server state, T7 docs/skills/prompts, T8 debug tools, T9 disasm/patch/inject, T10 live E2E.
+  + tables (.CT/.pct) + C-trainer baker + server state, T7 docs/skills/prompts, T8 debug tools,
+  T9 disasm/patch/inject, T10 live E2E.
