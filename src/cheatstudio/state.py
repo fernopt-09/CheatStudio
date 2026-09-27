@@ -12,6 +12,8 @@ if libpince is importable its real values are used.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -23,6 +25,8 @@ try:  # pragma: no cover - depends on whether libpince is importable
 except ImportError:  # unit tests run without libpince
     _INFERIOR_RUNNING = 1
     _INFERIOR_STOPPED = 2
+
+log = logging.getLogger(__name__)
 
 
 class TargetState(StrEnum):
@@ -46,16 +50,27 @@ class StateSnapshot:
 class StateTracker:
     """Tracks the one bit libpince does not: the phase-out flag.
 
-    Also the single reset point for session-local derived state (scan
-    sessions, breakpoint registries, freeze entries in later phases).
+    Also the single reset point for session-local derived state: registered
+    reset hooks (scan sessions, breakpoint registries, freeze entries) fire
+    whenever the target changes or detaches. Hooks run with ENGINE_LOCK held
+    by the caller and must never raise.
     """
 
     def __init__(self) -> None:
         self.phased_out = False
+        self._reset_hooks: list[Callable[[], None]] = []
+
+    def add_reset_hook(self, hook: Callable[[], None]) -> None:
+        self._reset_hooks.append(hook)
 
     def reset_for_process_change(self) -> None:
         """Invalidate session-local state when the target changes or detaches."""
         self.phased_out = False
+        for hook in self._reset_hooks:
+            try:
+                hook()
+            except Exception:  # noqa: BLE001 — a broken hook must not break attach/detach
+                log.exception("reset hook failed")
 
     def snapshot(self, debugcore) -> StateSnapshot:
         """Map libpince globals to a TargetState. Self-heals a stale phase-out

@@ -18,7 +18,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 from cheatstudio import __version__
-from cheatstudio.pince_bootstrap import CORE_DEPENDENCIES, BootstrapError
+from cheatstudio.pince_bootstrap import CORE_DEPENDENCIES, BootstrapError, libmemscan_undo_dir
 from cheatstudio.pince_locator import ENV_OVERRIDE_VAR, find_pince
 from cheatstudio.session import ENGINE_LOCK, SESSION
 from cheatstudio.settings import ensure_cache_dir
@@ -146,8 +146,18 @@ def _check_libpince_import(add: Callable[[str, str, str], None]) -> None:
             "scancore.memscan is unavailable — value scanning is disabled; "
             "check that libmemscan.so was built/extracted next to libpince",
         )
+        return
+    undo_dir = libmemscan_undo_dir()
+    if not os.access(undo_dir, os.W_OK):
+        add(
+            "libmemscan",
+            "warn",
+            f"scan undo cache {undo_dir} is not writable — every scan_next fails with "
+            "UNDO_IO_FAILED. Common cause: a root-owned dir left by a sudo-run PINCE GUI. "
+            "Fix: chown it to the invoking user (or remove it) and rerun check_environment.",
+        )
     else:
-        add("libmemscan", "ok", "scan engine loaded")
+        add("libmemscan", "ok", "scan engine loaded; undo cache writable")
 
 
 def _check_gdb(add: Callable[[str, str, str], None]) -> None:

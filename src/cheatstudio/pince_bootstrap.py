@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
-from cheatstudio.pince_locator import PinceInstall, find_libpince_dir, find_pince
+from cheatstudio.pince_locator import PinceInstall, find_libpince_dir, find_pince, resolve_home
 from cheatstudio.settings import Settings, ensure_cache_dir, fix_ownership
 
 log = logging.getLogger(__name__)
@@ -82,6 +83,34 @@ def _preconfigure_pince_logger() -> None:
     pince_logger.propagate = False
 
 
+def libmemscan_undo_dir(env: dict | None = None) -> Path:
+    """Undo-generation cache dir of libmemscan (verified against libmemscan master):
+
+    ``$XDG_CACHE_HOME/libmemscan`` or ``$HOME/.cache/libmemscan``. A stale
+    root-owned directory there (from a sudo-run PINCE GUI) breaks every
+    next-scan for non-root servers with UNDO_IO_FAILED.
+    """
+    env = os.environ if env is None else env
+    xdg = env.get("XDG_CACHE_HOME")
+    base = Path(xdg) if xdg and os.path.isabs(xdg) else resolve_home(env) / ".cache"
+    return base / "libmemscan"
+
+
+def ensure_libmemscan_cache(settings: Settings) -> dict:
+    """Make the libmemscan undo cache dir exist and belong to the invoking user."""
+    undo_dir = libmemscan_undo_dir()
+    report: dict = {"path": str(undo_dir)}
+    try:
+        undo_dir.mkdir(parents=True, exist_ok=True)
+        if settings.is_root and settings.sudo_user:
+            fix_ownership(undo_dir, settings.sudo_user)
+        report["writable"] = os.access(undo_dir, os.W_OK)
+        report["status"] = "ok" if report["writable"] else "not-writable"
+    except OSError as exc:
+        report.update(status="error", detail=str(exc))
+    return report
+
+
 def prepare_pince_runtime(settings: Settings, trace: list[str] | None = None) -> PinceRuntime:
     """Locate PINCE, make libpince importable and import the core modules."""
     tr = trace if trace is not None else []
@@ -129,6 +158,9 @@ def prepare_pince_runtime(settings: Settings, trace: list[str] | None = None) ->
             "inspect the trace above; PINCE 0.6+ is required (libpince package layout)",
         ) from exc
     tr.append("libpince core modules imported")
+    undo_cache = ensure_libmemscan_cache(settings)
+    if undo_cache.get("status") != "ok":
+        tr.append(f"libmemscan undo cache problem: {undo_cache}")
     return PinceRuntime(install, libpince_dir, debugcore, lp_utils, scancore, typedefs, tr)
 
 

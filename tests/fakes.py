@@ -7,6 +7,7 @@ termination); the live smoke validates everything against real libpince.
 
 import io
 import struct
+import time
 from collections import namedtuple
 from types import SimpleNamespace
 
@@ -22,6 +23,342 @@ STOP_REASON_PAUSE = 1
 
 tuple_region_info = namedtuple("tuple_region_info", "start end perms file_name region_index")
 tuple_examine_expression = namedtuple("tuple_examine_expression", "all address symbol")
+FakeMatchView = namedtuple("FakeMatchView", "index address data_type match_info stored_value")
+
+
+class SCAN_INDEX:
+    INT_ANY = 0
+    INT8 = 1
+    INT16 = 2
+    INT32 = 3
+    INT64 = 4
+    FLOAT_ANY = 5
+    FLOAT32 = 6
+    FLOAT64 = 7
+    ANY = 8
+    STRING = 9
+    AOB = 10
+
+
+class SCAN_TYPE:
+    EXACT = 0
+    NOT = 1
+    INCREASED = 2
+    INCREASED_BY = 3
+    DECREASED = 4
+    DECREASED_BY = 5
+    LESS = 6
+    MORE = 7
+    BETWEEN = 8
+    CHANGED = 9
+    UNCHANGED = 10
+    UNKNOWN = 11
+
+
+class DataType:
+    ANYINTEGER = 0
+    INTEGER8 = 1
+    INTEGER16 = 2
+    INTEGER32 = 3
+    INTEGER64 = 4
+    ANYFLOAT = 5
+    FLOAT32 = 6
+    FLOAT64 = 7
+    ANYNUMBER = 8
+    STRING = 9
+    BYTEARRAY = 10
+
+
+class MatchType:
+    MATCHEQUALTO = 0
+    MATCHNOTEQUALTO = 1
+    MATCHINCREASED = 2
+    MATCHINCREASEDBY = 3
+    MATCHDECREASED = 4
+    MATCHDECREASEDBY = 5
+    MATCHLESSTHAN = 6
+    MATCHGREATERTHAN = 7
+    MATCHRANGE = 8
+    MATCHCHANGED = 9
+    MATCHNOTCHANGED = 10
+    MATCHANY = 11
+
+
+class FakeLibmemscanError(RuntimeError):
+    pass
+
+
+class FakeFlagsView:
+    """Duck-typed MatchFlagsView driven by one (bits, signed, is_float) spec."""
+
+    def __init__(self, bits=32, signed=False, is_float=False) -> None:
+        self.bits, self.signed, self.is_float = bits, signed, is_float
+
+    def _int(self, bits: int) -> bool:
+        return not self.is_float and self.bits == bits
+
+    def has_int8(self) -> bool:
+        return self._int(8) and self.signed
+
+    def has_uint8(self) -> bool:
+        return self._int(8) and not self.signed
+
+    def has_int16(self) -> bool:
+        return self._int(16) and self.signed
+
+    def has_uint16(self) -> bool:
+        return self._int(16) and not self.signed
+
+    def has_int32(self) -> bool:
+        return self._int(32) and self.signed
+
+    def has_uint32(self) -> bool:
+        return self._int(32) and not self.signed
+
+    def has_int64(self) -> bool:
+        return self._int(64) and self.signed
+
+    def has_uint64(self) -> bool:
+        return self._int(64) and not self.signed
+
+    def has_float32(self) -> bool:
+        return self.is_float and self.bits == 32
+
+    def has_float64(self) -> bool:
+        return self.is_float and self.bits == 64
+
+    def is_signed_integer_only(self) -> bool:
+        return self.signed and not self.is_float
+
+
+class FakeValue:
+    """Duck-typed ctypes Value: every union member mirrors the stored value."""
+
+    def __init__(self, value) -> None:
+        self.data = SimpleNamespace(
+            int8_value=value,
+            uint8_value=value,
+            int16_value=value,
+            uint16_value=value,
+            int32_value=value,
+            uint32_value=value,
+            int64_value=value,
+            uint64_value=value,
+            float32_value=value,
+            float64_value=value,
+        )
+
+
+_FAKE_DT_SPECS = {
+    DataType.ANYINTEGER: (32, False, False),
+    DataType.INTEGER8: (8, True, False),
+    DataType.INTEGER16: (16, True, False),
+    DataType.INTEGER32: (32, True, False),
+    DataType.INTEGER64: (64, True, False),
+    DataType.ANYFLOAT: (32, False, True),
+    DataType.FLOAT32: (32, False, True),
+    DataType.FLOAT64: (64, False, True),
+    DataType.ANYNUMBER: (32, False, False),
+}
+
+
+class FakeMemscan:
+    """Mimics libmemscan's Libmemscan singleton over a fake address space.
+
+    First scan filters ``memory_values`` (the whole 'address space'), later
+    scans filter the current match set, re-reading fresh values. Attachment
+    semantics mirror the real library: attach raises ALREADY_ATTACHED while
+    attached, reset() keeps the attachment, detach() drops it.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.attached_pid = None
+        self.data_type = None
+        self.alignment = 4
+        self.stop_flag = False
+        self.error_on_scan: Exception | None = None
+        self.scan_delay = 0.0
+        self.progress = 0.0
+        self.memory_values: dict[int, object] = {}
+        self._current: list[dict] = []
+        self._history: list[list[dict]] = []
+        self._scanned = False
+
+    # --- lifecycle ---
+    def attach(self, pid):
+        if self.attached_pid is not None:
+            raise FakeLibmemscanError("attach failed with ALREADY_ATTACHED (3)")
+        self.calls.append(("attach", pid))
+        self.attached_pid = pid
+
+    def detach(self):
+        self.calls.append(("detach",))
+        self.attached_pid = None
+
+    def reset(self):
+        self.calls.append(("reset",))
+        self._current = []
+        self._history = []
+        self._scanned = False
+        self.stop_flag = False
+        self.progress = 0.0
+
+    def set_data_type(self, data_type):
+        self.calls.append(("set_data_type", data_type))
+        self.data_type = data_type
+
+    def set_alignment(self, alignment):
+        self.calls.append(("set_alignment", alignment))
+        self.alignment = alignment
+
+    def set_stop_flag(self, stop):
+        self.calls.append(("set_stop_flag", stop))
+        self.stop_flag = stop
+
+    # --- scanning ---
+    def _simulate_work(self) -> None:
+        if self.scan_delay:
+            deadline = time.monotonic() + self.scan_delay
+            while time.monotonic() < deadline:
+                if self.stop_flag:
+                    break
+                time.sleep(0.001)
+
+    def snapshot(self):
+        self.calls.append(("snapshot",))
+        self._simulate_work()
+        self._history.append(self._current)
+        self._current = [
+            {"address": address, "value": value, "prev": value}
+            for address, value in self.memory_values.items()
+        ]
+        self._scanned = True
+        self.progress = 1.0
+
+    def scan(self, match_type, value1=None, value2=None):
+        self.calls.append(("scan", match_type, value1, value2))
+        self._simulate_work()
+        if self.error_on_scan is not None:
+            raise self.error_on_scan
+        if not self._scanned:
+            source = [
+                {"address": address, "value": value, "prev": value}
+                for address, value in self.memory_values.items()
+            ]
+        else:
+            source = self._current
+        self._history.append(self._current)
+        self._scanned = True
+        self.progress = 1.0
+        if self.stop_flag:
+            self._current = source  # aborted scan keeps what it gathered
+            return
+        # libmemscan re-reads the target on every scan: fresh value, previous
+        # value becomes 'prev' for the delta/changed filters.
+        refreshed = [
+            {
+                "address": entry["address"],
+                "value": self.memory_values.get(entry["address"], entry["value"]),
+                "prev": entry["value"],
+            }
+            for entry in source
+        ]
+        self._current = [
+            entry for entry in refreshed if self._matches(entry, match_type, value1, value2)
+        ]
+
+    @staticmethod
+    def _matches(entry: dict, match_type, value1, value2) -> bool:
+        value, prev = entry["value"], entry["prev"]
+        if match_type == MatchType.MATCHEQUALTO:
+            return value == value1
+        if match_type == MatchType.MATCHNOTEQUALTO:
+            return value != value1
+        if match_type == MatchType.MATCHGREATERTHAN:
+            return value > value1
+        if match_type == MatchType.MATCHLESSTHAN:
+            return value < value1
+        if match_type == MatchType.MATCHRANGE:
+            return value1 <= value <= value2
+        if match_type == MatchType.MATCHCHANGED:
+            return value != prev
+        if match_type == MatchType.MATCHNOTCHANGED:
+            return value == prev
+        if match_type == MatchType.MATCHINCREASED:
+            return value > prev
+        if match_type == MatchType.MATCHDECREASED:
+            return value < prev
+        if match_type == MatchType.MATCHINCREASEDBY:
+            return value - prev == value1
+        if match_type == MatchType.MATCHDECREASEDBY:
+            return prev - value == value1
+        if match_type == MatchType.MATCHANY:
+            return True
+        raise FakeLibmemscanError(f"unsupported match type {match_type}")
+
+    def undo_scan(self):
+        self.calls.append(("undo_scan",))
+        if not self._history:
+            raise FakeLibmemscanError("nothing to undo")
+        self._current = self._history.pop()
+
+    # --- results ---
+    def get_match_count(self):
+        return len(self._current)
+
+    def matches(self):
+        spec = _FAKE_DT_SPECS.get(self.data_type, (32, False, False))
+        is_variable = self.data_type in (DataType.STRING, DataType.BYTEARRAY)
+        for index, entry in enumerate(self._current):
+            if is_variable:
+                stored = str(entry["value"]).encode()
+            else:
+                stored = FakeValue(entry["value"])
+            yield FakeMatchView(
+                index=index,
+                address=entry["address"],
+                data_type=self.data_type,
+                match_info=FakeFlagsView(*spec),
+                stored_value=stored,
+            )
+
+    def get_scan_progress(self):
+        return self.progress
+
+
+class FakeScancore:
+    """Mirrors libpince.scancore: the memscan singleton + the two mapping dicts."""
+
+    def __init__(self) -> None:
+        self.memscan = FakeMemscan()
+        self.scan_index_to_memscan_dict = {
+            SCAN_INDEX.INT_ANY: DataType.ANYINTEGER,
+            SCAN_INDEX.INT8: DataType.INTEGER8,
+            SCAN_INDEX.INT16: DataType.INTEGER16,
+            SCAN_INDEX.INT32: DataType.INTEGER32,
+            SCAN_INDEX.INT64: DataType.INTEGER64,
+            SCAN_INDEX.FLOAT_ANY: DataType.ANYFLOAT,
+            SCAN_INDEX.FLOAT32: DataType.FLOAT32,
+            SCAN_INDEX.FLOAT64: DataType.FLOAT64,
+            SCAN_INDEX.ANY: DataType.ANYNUMBER,
+            SCAN_INDEX.STRING: DataType.STRING,
+            SCAN_INDEX.AOB: DataType.BYTEARRAY,
+        }
+        self.scan_type_to_memscan_dict = {
+            SCAN_TYPE.EXACT: MatchType.MATCHEQUALTO,
+            SCAN_TYPE.NOT: MatchType.MATCHNOTEQUALTO,
+            SCAN_TYPE.INCREASED: MatchType.MATCHINCREASED,
+            SCAN_TYPE.INCREASED_BY: MatchType.MATCHINCREASEDBY,
+            SCAN_TYPE.DECREASED: MatchType.MATCHDECREASED,
+            SCAN_TYPE.DECREASED_BY: MatchType.MATCHDECREASEDBY,
+            SCAN_TYPE.LESS: MatchType.MATCHLESSTHAN,
+            SCAN_TYPE.MORE: MatchType.MATCHGREATERTHAN,
+            SCAN_TYPE.BETWEEN: MatchType.MATCHRANGE,
+            SCAN_TYPE.CHANGED: MatchType.MATCHCHANGED,
+            SCAN_TYPE.UNCHANGED: MatchType.MATCHNOTCHANGED,
+            SCAN_TYPE.UNKNOWN: MatchType.MATCHANY,
+        }
 
 
 class VALUE_REPR:
@@ -128,6 +465,8 @@ class PointerChainResult:
 class FakeTypedefs:
     VALUE_REPR = VALUE_REPR
     INFERIOR_ARCH = INFERIOR_ARCH
+    SCAN_INDEX = SCAN_INDEX
+    SCAN_TYPE = SCAN_TYPE
     IntegerValueType = FakeIntegerValueType
     FloatValueType = FakeFloatValueType
     StringValueType = FakeStringValueType
@@ -274,6 +613,11 @@ class FakeDebugcore:
             results.pointer_chain.append(deref_address)
         return results
 
+    # --- pattern scan ---
+    def aob_scan(self, pattern, writable=None, executable=None, limit=1000):
+        self.calls.append(("aob_scan", pattern, writable, executable, limit))
+        return list(getattr(self, "aob_hits", []))[:limit]
+
     # --- expressions ---
     def examine_expression(self, expression: str):
         self.calls.append(("examine_expression", expression))
@@ -366,5 +710,9 @@ class FakeUtils:
 def make_fake_pince(**extra) -> SimpleNamespace:
     """A PinceRuntime stand-in for unit tests."""
     return SimpleNamespace(
-        debugcore=FakeDebugcore(), utils=FakeUtils(), typedefs=FakeTypedefs(), **extra
+        debugcore=FakeDebugcore(),
+        utils=FakeUtils(),
+        typedefs=FakeTypedefs(),
+        scancore=FakeScancore(),
+        **extra,
     )
