@@ -25,13 +25,20 @@ Headless reverse-engineering server on top of PINCE (libpince).
 Start with check_environment, then work with a target: attach (or
 create_process) before any memory, scan or debug tool — everything is gated
 on an attached process and returns corrective-action errors otherwise.
+Resources state://current, table://current and env://status are one-call
+context snapshots; the prompts recon-process, find-value,
+bake-trainer-workflow and debug-session are ready-made runbooks.
 """
 
 mcp = FastMCP(name="cheatstudio", version=__version__, instructions=INSTRUCTIONS)
 
+from cheatstudio.prompts import register as register_prompts  # noqa: E402
+from cheatstudio.resources import register as register_resources  # noqa: E402
 from cheatstudio.tools import register_all  # noqa: E402  (requires the mcp instance)
 
 register_all(mcp)
+register_resources(mcp)
+register_prompts(mcp)
 
 
 def main() -> None:
