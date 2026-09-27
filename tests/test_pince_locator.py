@@ -208,6 +208,12 @@ def test_resolve_home_honors_sudo_user(monkeypatch, tmp_path):
     assert resolve_home({"SUDO_USER": "alice"}) == tmp_path / "users-home"
 
 
+def test_resolve_home_honors_pkexec_uid(monkeypatch, tmp_path):
+    fake_pw = type("FakePwd", (), {"pw_dir": str(tmp_path / "pkexec-home")})()
+    monkeypatch.setattr(locator, "_getpwuid", lambda uid: fake_pw)
+    assert resolve_home({"PKEXEC_UID": "1000"}) == tmp_path / "pkexec-home"
+
+
 def test_resolve_home_falls_back_to_home_env(monkeypatch, tmp_path):
     monkeypatch.setattr(
         locator, "_getpwnam", lambda name: (_ for _ in ()).throw(KeyError(name))

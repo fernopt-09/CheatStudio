@@ -50,6 +50,13 @@ def test_load_settings_sudo_user_and_root():
     assert load_settings({}).sudo_user is None
 
 
+def test_load_settings_pkexec_uid(monkeypatch):
+    fake_pw = type("FakePwd", (), {"pw_name": "bob"})()
+    monkeypatch.setattr(settings_module, "_getpwuid", lambda uid: fake_pw)
+    s = load_settings({"PKEXEC_UID": "1001"})
+    assert s.sudo_user == "bob"
+
+
 def make_settings(tmp_path: Path, **overrides) -> Settings:
     defaults = dict(
         cache_dir=tmp_path / "cache",

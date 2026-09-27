@@ -28,6 +28,7 @@ ENV_LOG_LEVEL = "CHEATSTUDIO_LOG_LEVEL"
 _DEFAULT_HTTP_PORT = 6300
 
 _getpwnam = pwd_module.getpwnam
+_getpwuid = pwd_module.getpwuid
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,14 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         http_port = int(env.get(ENV_HTTP_PORT, _DEFAULT_HTTP_PORT))
     except ValueError:
         http_port = _DEFAULT_HTTP_PORT
+    sudo_user = env.get("SUDO_USER") or None
+    if not sudo_user:
+        pkexec_uid = env.get("PKEXEC_UID")
+        if pkexec_uid:
+            try:
+                sudo_user = _getpwuid(int(pkexec_uid)).pw_name
+            except (KeyError, ValueError):
+                pass
     return Settings(
         cache_dir=resolve_cache_dir(env),
         pince_home=env.get(ENV_PINCE_HOME) or None,
@@ -60,7 +69,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         http_host=env.get(ENV_HTTP_HOST, "127.0.0.1"),
         http_port=http_port,
         log_level=env.get(ENV_LOG_LEVEL, "INFO").strip().upper(),
-        sudo_user=env.get("SUDO_USER") or None,
+        sudo_user=sudo_user,
         is_root=hasattr(os, "geteuid") and os.geteuid() == 0,
     )
 

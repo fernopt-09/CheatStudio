@@ -53,6 +53,7 @@ _MAX_TREE_DEPTH = 8
 _EXEC_TOKEN_RE = re.compile(r'"([^"]+)"|(\S+)')
 
 _getpwnam = pwd_module.getpwnam
+_getpwuid = pwd_module.getpwuid
 
 
 @dataclass(frozen=True)
@@ -84,13 +85,21 @@ class LocatorTrace:
 
 
 def resolve_home(env: Mapping[str, str] | None = None) -> Path:
-    """Home directory of the invoking user, honoring ``$SUDO_USER`` under sudo."""
+    """Home directory of the invoking user, honoring ``$SUDO_USER`` under sudo
+    or ``$PKEXEC_UID`` under pkexec.
+    """
     env = os.environ if env is None else env
     sudo_user = env.get("SUDO_USER")
     if sudo_user:
         try:
             return Path(_getpwnam(sudo_user).pw_dir)
         except KeyError:
+            pass
+    pkexec_uid = env.get("PKEXEC_UID")
+    if pkexec_uid:
+        try:
+            return Path(_getpwuid(int(pkexec_uid)).pw_dir)
+        except (KeyError, ValueError):
             pass
     return Path(env.get("HOME") or Path.home())
 

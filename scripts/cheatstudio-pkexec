@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# CheatStudio Polkit launcher: runs cheatstudio as root via pkexec with GUI password prompt.
+# stdio is preserved for MCP JSON-RPC transport; pkexec uses desktop GUI auth agent.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+BIN="$PROJECT_DIR/.venv/bin/cheatstudio"
+
+if [ ! -x "$BIN" ]; then
+    echo "Error: cheatstudio executable not found at $BIN. Run 'uv sync' first." >&2
+    exit 1
+fi
+
+# If already root, run directly
+if [ "$(id -u)" -eq 0 ]; then
+    exec "$BIN" "$@"
+fi
+
+# Verify pkexec is available
+if ! command -v pkexec >/dev/null 2>&1; then
+    echo "Error: pkexec is not installed on this system." >&2
+    exit 1
+fi
+
+# Run via pkexec:
+# --disable-internal-agent delegates authentication to the desktop GUI agent (Polkit),
+# keeping stdio completely clean for MCP JSON-RPC protocol.
+# --keep-cwd preserves current directory.
+exec pkexec --disable-internal-agent --keep-cwd "$BIN" "$@"
