@@ -66,16 +66,19 @@ def register(mcp) -> None:
             return _list_processes(SESSION.get_pince(), name_filter=name_filter)
 
     @mcp.tool
-    def attach(pid_or_name: str, force: bool = False) -> dict:
+    def attach(pid_or_name: str, force: bool = False, pause: bool = False) -> dict:
         """Attach the debugger to a running process by exact pid or unique name substring.
 
         If several processes match the name, an error lists the candidates.
         Attaching to a different pid while a session is active discards it
-        (gdb re-initializes) and therefore requires force=true. The target is
-        left STOPPED right after attach.
+        (gdb re-initializes) and therefore requires force=true.
+        By default, the target is resumed immediately after attach (pause=false),
+        matching Cheat Engine and PINCE behaviour so games, audio subsystems
+        (PipeWire/PulseAudio), and window managers are not frozen.
+        Set pause=true to leave the target STOPPED right after attach.
         """
         with ENGINE_LOCK:
-            return _attach(SESSION.get_pince(), pid_or_name=pid_or_name, force=force)
+            return _attach(SESSION.get_pince(), pid_or_name=pid_or_name, force=force, pause=pause)
 
     @mcp.tool
     def create_process(process_path: str, args: str = "", force: bool = False) -> dict:
@@ -142,7 +145,7 @@ def _list_processes(pince, name_filter: str = "") -> dict:
 
 
 @safe_tool
-def _attach(pince, pid_or_name: str, force: bool = False) -> dict:
+def _attach(pince, pid_or_name: str, force: bool = False, pause: bool = False) -> dict:
     debugcore, utils = pince.debugcore, pince.utils
     needle = str(pid_or_name).strip()
     if not needle:
@@ -204,6 +207,8 @@ def _attach(pince, pid_or_name: str, force: bool = False) -> dict:
             "to start the target under the debugger",
         )
     STATE.reset_for_process_change()
+    if not pause:
+        debugcore.continue_inferior()
     name = utils.get_process_name(pid)
     fresh = STATE.snapshot(debugcore)
     return {

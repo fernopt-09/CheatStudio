@@ -79,8 +79,17 @@ def test_attach_by_unique_name(fresh_state):
     assert result["success"] is True
     assert result["pid"] == 100
     assert result["name"] == "sleep"
-    assert pince.debugcore.calls[-1] == ("attach", 100)
-    assert result["state"] == TargetState.STOPPED.value  # fresh snapshot after attach
+    assert pince.debugcore.calls[-1] == ("continue_inferior",)
+    assert result["state"] == TargetState.RUNNING.value  # auto-resumed to avoid freezing targets
+
+
+def test_attach_with_pause_leaves_stopped(fresh_state):
+    pince = make_fake_pince()
+    result = _attach(pince, pid_or_name="sleep", pause=True)
+    assert result["success"] is True
+    assert result["pid"] == 100
+    assert ("continue_inferior",) not in pince.debugcore.calls
+    assert result["state"] == TargetState.STOPPED.value
 
 
 def test_attach_by_pid(fresh_state):
