@@ -9,6 +9,7 @@ from cheatstudio.tools import memory as memory_module
 from cheatstudio.tools.memory import (
     _find_pointers,
     _hex_dump,
+    _inspect_struct,
     _read_memory,
     _read_pointer_chain,
     _write_memory,
@@ -308,3 +309,63 @@ def test_find_pointers_no_match_carries_hint(mem_env):
 def test_find_pointers_invalid_params(mem_env):
     assert _find_pointers(mem_env, target_addr="0x1000", alignment=0)["success"] is False
     assert _find_pointers(mem_env, target_addr="0x1000", limit=0)["success"] is False
+
+
+def test_inspect_struct_basic(mem_env):
+    # Set up mock memory regions:
+    # 0x400000 - 0x500000 r-xp game.exe
+    # 0x20000000 - 0x30000000 rw-p [heap]
+    mem_env.utils.regions = [
+        ("00400000", "00500000", "r-xp", "0", "0", "0", "/usr/bin/game.exe"),
+        ("20000000", "30000000", "rw-p", "0", "0", "0", "[heap]"),
+    ]
+
+    # Write target string in heap at 0x20001000
+    mem_env.debugcore.mem_write(0x20001000, b"Kumo\x00\x00\x00\x00")
+
+    # Set up struct at 0x8000:
+    # +0x00: VTable pointer -> 0x401200 (in game.exe r-xp)
+    # +0x08: Heap pointer -> 0x20001000 (points to "Kumo")
+    # +0x10: Two floats: 100.0, 75.0
+    # +0x18: int32: 692, int32: 0
+    dc = mem_env.debugcore
+    dc.mem_write(0x8000, struct.pack("<Q", 0x401200))
+    dc.mem_write(0x8008, struct.pack("<Q", 0x20001000))
+    dc.mem_write(0x8010, struct.pack("<ff", 100.0, 75.0))
+    dc.mem_write(0x8018, struct.pack("<ii", 692, 0))
+
+    result = _inspect_struct(mem_env, addr="0x8000", size=32, step=8)
+    assert result["success"] is True
+    assert result["base_address"] == hex(0x8000)
+    assert result["field_count"] == 4
+    fields = result["fields"]
+
+    # Field 0: VTable
+    assert fields[0]["offset"] == "+0x000"
+    assert fields[0]["pointer"]["type"] == "vtable/code"
+    assert "game.exe" in fields[0]["pointer"]["description"]
+
+    # Field 1: Heap pointer with string preview
+    assert fields[1]["offset"] == "+0x008"
+    assert fields[1]["pointer"]["type"] == "heap/data"
+    assert 'str: "Kumo"' in fields[1]["pointer"]["preview"]
+
+    # Field 2: Floats
+    assert fields[2]["offset"] == "+0x010"
+    assert fields[2]["floats"] == [100.0, 75.0]
+
+    # Field 3: Int32
+    assert fields[3]["offset"] == "+0x018"
+    assert fields[3]["int"] == 692
+
+    # Check human-readable ASCII dissection table exists
+    assert "dissection" in result
+    assert "+0x000" in result["dissection"]
+    assert "+0x008" in result["dissection"]
+    assert "+0x010" in result["dissection"]
+    assert "+0x018" in result["dissection"]
+
+
+def test_inspect_struct_invalid_params(mem_env):
+    assert _inspect_struct(mem_env, addr="0x1000", size=2)["success"] is False
+    assert _inspect_struct(mem_env, addr="0x1000", size=32, step=3)["success"] is False

@@ -29,18 +29,35 @@ Resources state://current, table://current and env://status are one-call
 context snapshots; the prompts recon-process, find-value, recon-entity,
 bake-trainer-workflow and debug-session are ready-made runbooks.
 
-CRITICAL RULES FOR REVERSE ENGINEERING & MEMORY SCANNING:
-1. NEVER write ad-hoc bash/python scripts to read `/proc/<pid>/mem` or brute-force
-   search memory. All memory operations MUST use CheatStudio MCP tools:
-   `scan_new`, `scan_next`, `find_pointers`, `read_memory`, `hex_dump`, `find_what_accesses`.
-2. Modern C++ games (like Kenshi) do NOT store characters as flat C-structs. Sub-systems
-   (limbs/HP, skills/stats, inventory, squad) are separate heap allocations connected
-   by pointers.
-3. Discovering Parent Entities:
-   - When you find a sub-object (e.g. 7 consecutive 100.0 floats for limbs, or a name string):
-     use `find_pointers(addr)` to find which parent object references it.
-   - If `find_pointers` returns 0 matches, the field sits at an offset inside a struct:
-     use `find_what_accesses(addr)` to discover the base register and struct offset.
+UNIVERSAL PRINCIPLES OF PROCESS MEMORY REVERSE ENGINEERING:
+
+1. ABSOLUTE PROHIBITION ON AD-HOC SCRIPTING:
+   NEVER write custom bash or Python scripts to inspect `/proc/<pid>/mem`, parse
+   `/proc/<pid>/maps`, or scan memory. CheatStudio's native MCP tools (`scan_new`,
+   `scan_next`, `find_pointers`, `inspect_struct`, `find_what_accesses`, `read_memory`)
+   are hardware-accelerated, thread-safe, synchronized with the debugger, and
+   orders of magnitude faster. Any attempt to write manual procfs scripts is an error.
+
+2. THE MEMORY GRAPH MODEL (LANGUAGE & ENGINE AGNOSTIC):
+   In all compiled software (C++, C#, Unity/Mono, Unreal, Rust, Go):
+   - Memory is a directed graph of heap allocations connected by pointers.
+   - High-level entities (characters, squads, vehicles, inventories) are clusters
+     in this graph, NOT single flat contiguous structs.
+   - Primitive data (HP, money, coordinates, strings) are leaf nodes.
+   - When you find a leaf node (e.g. currency or an array of limb HP), DO NOT expect
+     unrelated fields to sit at adjacent bytes in the same buffer.
+
+3. THE UNIVERSAL 3-STEP REVERSE ENGINEERING PROTOCOL:
+   Step 1 (Find a Leaf): Locate any verified value belonging to the entity via
+          `scan_new` (e.g. currency, health, hunger, or a name string).
+   Step 2 (Ascend to the Parent Node):
+          - Try `find_pointers(leaf_addr)` to find heap allocations pointing to it.
+          - OR run `find_what_accesses(leaf_addr)` to catch the CPU register holding
+            the parent struct's base pointer and field offset (e.g. [rbx + 0x48]).
+   Step 3 (Dissect & Map the Cluster):
+          - Call `inspect_struct(base_addr)` on the parent object. It automatically
+            interprets VTables/code pointers, child heap pointers (with 1-level
+            dereference previews), numbers (float/int), and strings.
 """
 
 mcp = FastMCP(name="cheatstudio", version=__version__, instructions=INSTRUCTIONS)

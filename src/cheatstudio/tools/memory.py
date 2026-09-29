@@ -8,6 +8,7 @@ RUNNING and STOPPED inferiors — reads/writes go straight through
 from __future__ import annotations
 
 import logging
+import math
 import struct
 
 from cheatstudio.errors import CheatStudioError, require_attached, safe_tool
@@ -20,6 +21,7 @@ log = logging.getLogger(__name__)
 _MAX_ARRAY_COUNT = 1024
 _MAX_BYTE_LENGTH = 65536
 _MAX_HEX_DUMP_LENGTH = 8192
+_MAX_STRUCT_SIZE = 1024
 
 _INT_SPECS = {
     "int8": (8, True),
@@ -114,6 +116,33 @@ def register(mcp) -> None:
                 alignment=alignment,
                 limit=limit,
                 writable_only=writable_only,
+            )
+
+    @mcp.tool
+    def inspect_struct(
+        addr: str,
+        size: int = 128,
+        step: int | None = None,
+    ) -> dict:
+        """Dissect and semantically annotate memory at `addr` (ReClass-style inspector).
+
+        Instead of raw hex dumps, this tool interprets each 4/8-byte slot with heuristic
+        type inference:
+        - Detects code / VTable pointers (linking to module+offset).
+        - Detects heap/data pointers with automatic 1-level dereference preview
+          (strings, float arrays, nested pointers).
+        - Detects game numbers (float32, float64, int32, int64).
+        - Detects inline ASCII/UTF-8 text.
+
+        Works across all game engines and languages (C++, Unity/Mono, Unreal, Go, Rust).
+        Use this whenever you find a candidate entity base or want to map out fields.
+        """
+        with ENGINE_LOCK:
+            return _inspect_struct(
+                SESSION.get_pince(),
+                addr=addr,
+                size=size,
+                step=step,
             )
 
 
@@ -506,3 +535,195 @@ def _find_pointers(
     if hint:
         response["hint"] = hint
     return response
+
+
+@safe_tool
+def _inspect_struct(pince, addr: str, size: int = 128, step: int | None = None) -> dict:
+    snapshot = STATE.snapshot(pince.debugcore)
+    require_attached(snapshot)
+    if not isinstance(size, int) or isinstance(size, bool) or size < 4:
+        raise CheatStudioError(f"size must be an integer >= 4, got {size!r}")
+    size = min(size, _MAX_STRUCT_SIZE)
+
+    ptr_size = _pointer_size(pince)
+    if step is None:
+        step = ptr_size
+    elif not isinstance(step, int) or isinstance(step, bool) or step not in (4, 8):
+        raise CheatStudioError(f"step must be 4 or 8, got {step!r}")
+
+    resolved = resolve_address(addr, pince)
+    base_address = resolved.address
+
+    try:
+        with _open_mem_file(pince, "rb") as handle:
+            handle.seek(base_address)
+            data = handle.read(size)
+    except OSError as exc:
+        raise CheatStudioError(
+            f"cannot read memory at {hex(base_address)}: {exc}",
+            "check the region with get_region_info(addr)",
+        ) from exc
+    if not data:
+        raise CheatStudioError(
+            f"cannot read memory at {hex(base_address)}: unmapped or inaccessible",
+            "check the region with get_region_info(addr)",
+        )
+
+    # Gather memory regions for pointer classification
+    regions_raw = getattr(pince.utils, "get_regions", lambda pid: [])(pince.debugcore.currentpid)
+    parsed_regions = []
+    for entry in regions_raw:
+        if len(entry) >= 7:
+            try:
+                r_start = int(entry[0], 16)
+                r_end = int(entry[1], 16)
+                r_perms = entry[2]
+                r_path = entry[6].rsplit("/", 1)[-1] if entry[6] else ""
+                parsed_regions.append((r_start, r_end, r_perms, r_path))
+            except (ValueError, TypeError):
+                continue
+
+    def find_region(val: int):
+        for r_start, r_end, r_perms, r_path in parsed_regions:
+            if r_start <= val < r_end:
+                return r_perms, r_path, r_start
+        return None
+
+    def deref_preview(handle, target_ptr: int) -> str:
+        try:
+            handle.seek(target_ptr)
+            buf = handle.read(32)
+            if not buf:
+                return "empty"
+            # 1. Try ASCII / UTF-8 string
+            printable = []
+            for b in buf:
+                if 32 <= b <= 126 or b in (9, 10, 13) or b >= 128:
+                    printable.append(b)
+                else:
+                    break
+            if len(printable) >= 3:
+                try:
+                    s = bytes(printable).decode("utf-8", "ignore").strip()
+                    if s:
+                        return f'str: "{s[:16]}"'
+                except Exception:
+                    pass
+            # 2. Try floats
+            floats = []
+            for i in range(0, min(len(buf), 28), 4):
+                f = struct.unpack_from("<f", buf, i)[0]
+                if not math.isnan(f) and not math.isinf(f) and 1e-4 <= abs(f) <= 1e7:
+                    floats.append(round(f, 2))
+            if len(floats) >= 2:
+                return f"floats: {floats[:4]}"
+            # 3. Try pointer
+            if ptr_size == 8 and len(buf) >= 8:
+                next_ptr = struct.unpack_from("<Q", buf, 0)[0]
+                if find_region(next_ptr):
+                    return f"ptr -> {hex(next_ptr)}"
+            return f"hex: {buf[:6].hex()}"
+        except Exception:
+            return "unreadable"
+
+    fields = []
+    summary_lines = []
+
+    with _open_mem_file(pince, "rb") as mem_handle:
+        for offset in range(0, len(data) - step + 1, step):
+            chunk = data[offset : offset + step]
+            if len(chunk) < step:
+                break
+            slot_addr = base_address + offset
+            hex_bytes = " ".join(f"{b:02x}" for b in chunk)
+
+            # Integer unpacking
+            int_val = struct.unpack("<I" if step == 4 else "<Q", chunk)[0]
+            int32_val = struct.unpack("<i", chunk[:4])[0] if len(chunk) >= 4 else None
+
+            # Float unpacking
+            f1 = struct.unpack("<f", chunk[:4])[0] if len(chunk) >= 4 else None
+            f2 = struct.unpack("<f", chunk[4:8])[0] if len(chunk) >= 8 else None
+
+            # Pointer classification
+            ptr_info = None
+            reg = find_region(int_val)
+            if reg is not None:
+                perms, path, reg_start = reg
+                if "x" in perms:
+                    mod_name = path or "code"
+                    mod_offset = hex(int_val - reg_start)
+                    ptr_info = {
+                        "type": "vtable/code",
+                        "target": hex(int_val),
+                        "module": mod_name,
+                        "description": f"VTable/Code -> {mod_name}+{mod_offset}",
+                    }
+                elif "r" in perms:
+                    preview = deref_preview(mem_handle, int_val)
+                    ptr_info = {
+                        "type": "heap/data",
+                        "target": hex(int_val),
+                        "module": path or "data",
+                        "preview": preview,
+                        "description": f"PTR -> {hex(int_val)} ({preview})",
+                    }
+
+            # Inline text
+            inline_text = None
+            text_chars = [chr(b) for b in chunk if 32 <= b <= 126]
+            if len(text_chars) >= 3:
+                inline_text = "".join(text_chars)
+
+            # Plausible floats
+            valid_floats = []
+            for f_val in (f1, f2):
+                if (
+                    f_val is not None
+                    and not math.isnan(f_val)
+                    and not math.isinf(f_val)
+                    and 1e-4 <= abs(f_val) <= 1e7
+                ):
+                    valid_floats.append(round(f_val, 3))
+
+            # Build summary line
+            tags = []
+            if ptr_info:
+                tags.append(f"[{ptr_info['description']}]")
+            elif int_val == 0:
+                tags.append("[NULL / 0]")
+            else:
+                if valid_floats:
+                    tags.append(f"[FLT: {', '.join(str(f) for f in valid_floats)}]")
+                if int32_val is not None and abs(int32_val) < 100_000_000 and int32_val != 0:
+                    tags.append(f"[INT32: {int32_val}]")
+                if inline_text:
+                    tags.append(f"[TXT: '{inline_text}']")
+
+            summary_desc = " ".join(tags) if tags else f"[INT: {int_val}]"
+            line = f"+0x{offset:03x} | {hex_bytes:<23} | {summary_desc}"
+            summary_lines.append(line)
+
+            fields.append(
+                {
+                    "offset": f"+0x{offset:03x}",
+                    "address": hex(slot_addr),
+                    "hex": hex_bytes,
+                    "pointer": ptr_info,
+                    "floats": valid_floats if valid_floats else None,
+                    "int": int_val if int_val != 0 else 0,
+                    "text": inline_text,
+                    "summary": summary_desc,
+                }
+            )
+
+    return {
+        "success": True,
+        "base_address": hex(base_address),
+        "symbol": resolved.symbol,
+        "size_read": len(data),
+        "step": step,
+        "field_count": len(fields),
+        "fields": fields,
+        "dissection": "\n".join(summary_lines),
+    }

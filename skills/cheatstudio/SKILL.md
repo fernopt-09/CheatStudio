@@ -78,31 +78,26 @@ it and read the structured error — every failure carries a
   the display ignores it, you have a copy; keep narrowing or plan a
   watchpoint (T8 debug tools).
 
-### Phase 4.5 — Entity & Structure Discovery (Characters, Squads, Inventories)
+### Phase 4.5 — Entity & Structure Discovery (The Universal Memory Graph)
 
-- **C++ Object Composition (Anti-Flat-Struct Rule)**:
-  Modern C++ games (like Kenshi) do NOT store an entire character in one flat struct.
-  `Character` holds pointers to sub-objects (`Character->pMedicalData->limbs[7]`,
-  `Character->pSquad->squad_name`, `Character->pStats->skills`).
-  Finding any sub-object (e.g. 7 consecutive 100.0 floats for limbs) is a major breakthrough:
-  use `find_pointers(addr)` to find the parent struct!
-- **Pointer search to find parent structs (`find_pointers`)**:
-  - In C++, string buffers in heap or SSO buffers (`std::string`) and dynamically allocated
-    arrays do NOT embed other fields.
-  - To find the owning object, search for pointers TO the address:
-    `find_pointers(target_addr)` (runs an optimized, aligned pointer search across writable regions
-    without clobbering active scan sessions).
-  - Matches point directly to the object containing that pointer field.
-- **The Golden Path — from known field to base struct via `find_what_accesses`**:
-  If you know ANY verified address belonging to the entity (currency, health, mana,
-  or a single stat):
-  - Do NOT guess neighbor fields with blind `hex_dump`.
-  - Run `find_what_accesses(known_addr, duration=2.0)`.
-  - The hitting assembly instructions (e.g. `mov eax, [rbx + 0x48]`, `fld dword ptr [rcx + 0x10]`)
-    reveal:
-    1. The CPU register holding the **base pointer** of the entity struct (`rbx`, `rcx`, `rdi`...);
-    2. The **field offset** (`0x48`, `0x10`...).
-  - Read surrounding instructions via `disassemble` to discover all other field offsets.
+- **The Memory Graph Paradigm (Language & Engine Agnostic)**:
+  In modern software (C++, Unity/Mono, Unreal, Rust, Go), entities are never monolithic
+  flat structs. They are graphs of heap allocations connected by pointers.
+  Finding any sub-component (e.g. an array of limb HP floats, inventory items, or a name string)
+  is a major breakthrough: ascend the reference graph to locate the entity!
+- **Ascending the Graph via `find_pointers`**:
+  To find the parent object/entity referencing a buffer or sub-object:
+  `find_pointers(target_addr)` (runs an aligned pointer scan across writable regions
+  without clobbering active scan sessions).
+- **Ascending the Graph via `find_what_accesses`**:
+  If `find_pointers` finds 0 direct pointers (because the field sits at an offset inside a struct):
+  Run `find_what_accesses(known_addr, duration=2.0)`.
+  The accessing instructions (e.g. `mov eax, [rbx + 0x48]`) reveal the base pointer register
+  and struct offset.
+- **Dissecting & Mapping via `inspect_struct`**:
+  Once you have a parent/entity base pointer, call `inspect_struct(base_addr)`.
+  Instead of raw hex, it delivers a semantic view of each slot (code/vtable pointers, child heap
+  pointers with 1-level previews, floats, integers, and text).
 
 ### Phase 5 — Table & freeze
 

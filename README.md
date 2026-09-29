@@ -5,7 +5,7 @@ Linux processes, built on top of [PINCE](https://github.com/korcankaraokcu/PINCE
 Cheat Engine analog). The server imports PINCE's Qt-free core library `libpince` directly and
 exposes it as MCP tools — no GUI required.
 
-- **56 tools**: process attach, memory read/write, value scanning (libmemscan), pointer searching, freeze engine,
+- **57 tools**: process attach, memory read/write, value scanning (libmemscan), pointer searching, struct inspection, freeze engine,
   cross-format cheat tables, standalone C-trainer baking, breakpoints/watchpoints, registers,
   stack, find-what-accesses, disassembly/assembly, patching with undo, code caves, .so
   injection and a speedhack — plus environment diagnostics.
@@ -97,13 +97,13 @@ Non-root (only `create_process` targets) — drop sudo:
 { "command": "/home/kazah/Projects/CheatStudio/.venv/bin/cheatstudio" }
 ```
 
-## Tool catalog (56)
+## Tool catalog (57)
 
 | Group | Tools |
 |---|---|
 | Environment (2) | `check_environment`, `get_server_state` |
 | Process (6) | `list_processes`, `attach`, `create_process`, `detach`, `toggle_attach`, `run_control` |
-| Memory (5) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump`, `find_pointers` |
+| Memory (6) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump`, `find_pointers`, `inspect_struct` |
 | Modules (3) | `list_modules`, `get_region_info`, `resolve_expression` |
 | Scanner (8) | `scan_new`, `scan_next`, `get_scan_progress`, `stop_scan`, `get_scan_results`, `scan_undo`, `scan_reset`, `aob_scan` |
 | Freeze (5) | `freeze_add`, `freeze_remove`, `freeze_list`, `freeze_set_value`, `freeze_toggle` |
