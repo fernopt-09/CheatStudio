@@ -78,6 +78,32 @@ it and read the structured error — every failure carries a
   the display ignores it, you have a copy; keep narrowing or plan a
   watchpoint (T8 debug tools).
 
+### Phase 4.5 — Entity & Structure Discovery (Characters, Squads, Inventories)
+
+- **C++ Object Composition (Anti-Flat-Struct Rule)**:
+  Modern C++ games (like Kenshi) do NOT store an entire character in one flat struct.
+  `Character` holds pointers to sub-objects (`Character->pMedicalData->limbs[7]`,
+  `Character->pSquad->squad_name`, `Character->pStats->skills`).
+  Finding any sub-object (e.g. 7 consecutive 100.0 floats for limbs) is a major breakthrough:
+  use `find_pointers(addr)` to find the parent struct!
+- **Pointer search to find parent structs (`find_pointers`)**:
+  - In C++, string buffers in heap or SSO buffers (`std::string`) and dynamically allocated
+    arrays do NOT embed other fields.
+  - To find the owning object, search for pointers TO the address:
+    `find_pointers(target_addr)` (runs an optimized, aligned pointer search across writable regions
+    without clobbering active scan sessions).
+  - Matches point directly to the object containing that pointer field.
+- **The Golden Path — from known field to base struct via `find_what_accesses`**:
+  If you know ANY verified address belonging to the entity (currency, health, mana,
+  or a single stat):
+  - Do NOT guess neighbor fields with blind `hex_dump`.
+  - Run `find_what_accesses(known_addr, duration=2.0)`.
+  - The hitting assembly instructions (e.g. `mov eax, [rbx + 0x48]`, `fld dword ptr [rcx + 0x10]`)
+    reveal:
+    1. The CPU register holding the **base pointer** of the entity struct (`rbx`, `rcx`, `rdi`...);
+    2. The **field offset** (`0x48`, `0x10`...).
+  - Read surrounding instructions via `disassemble` to discover all other field offsets.
+
 ### Phase 5 — Table & freeze
 
 - `freeze_add(addr, type, value, description, freeze_type)`:
@@ -128,13 +154,29 @@ it and read the structured error — every failure carries a
   exactly which entries got disabled or skipped and why.
 - Writing huge hex blobs over code regions without a disassembly plan
   (and before the T8/T9 tooling exists, without any undo).
+- **Dumping heap memory after a string and guessing struct layouts**: string buffers
+  in C++ (std::string) are isolated heap/SSO allocations; they do NOT embed player stats.
+  Find pointers TO the string instead!
+- **Rationalizing mismatched values**: if memory says 19 and the game shows 1, do NOT
+  invent "non-linear XP curves" or formulas — you are looking at the wrong address.
+- **Calling `scan_new` while in the middle of narrowing a stat**: this wipes the active
+  session; wait for the value to change and use `scan_next`.
+- **Constructing AOB scans from localized GUI column order**: GUI layout != C++ struct order;
+  floats in games have fractional XP and are rarely exact integers (`1.000000f`).
+- **Picking arbitrary addresses in hex dumps instead of exact `get_scan_results` matches**.
+- **Writing ad-hoc Python/bash scripts to inspect `/proc/<pid>/mem`**: All memory operations MUST
+  use CheatStudio MCP tools (`scan_new`, `find_pointers`, `read_memory`, `find_what_accesses`).
+  Writing bash scripts triggers slow background task polling loops and bypasses server thread safety.
+- **Discarding sub-objects due to the "flat struct" assumption**: Never discard a verified sub-object
+  (like a 7-element limb HP array) just because other stats aren't right next to it. C++ entities
+  use pointers to sub-objects; use `find_pointers` or `find_what_accesses` to navigate the object graph!
 
 ## Quick reference
 
 - State probe: `get_server_state` · resources: `state://current`,
   `table://current`, `env://status`.
-- Prompt runbooks: `recon-process`, `find-value`, `bake-trainer-workflow`,
-  `debug-session`.
+- Prompt runbooks: `recon-process`, `find-value`, `recon-entity`,
+  `bake-trainer-workflow`, `debug-session`.
 - Full tool catalog: `references/tool-catalog.md`; worked dialog examples:
   `references/workflows.md`; the formal availability tree the guards
   implement: `docs/pince_functionality_map.md` in the repository.

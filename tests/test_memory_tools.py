@@ -7,6 +7,7 @@ import pytest
 from cheatstudio.state import StateTracker
 from cheatstudio.tools import memory as memory_module
 from cheatstudio.tools.memory import (
+    _find_pointers,
     _hex_dump,
     _read_memory,
     _read_pointer_chain,
@@ -50,7 +51,7 @@ def test_read_all_integer_widths(mem_env):
     dc = mem_env.debugcore
     dc.mem_write(0x2000, b"\x01")
     dc.mem_write(0x2100, struct.pack("<h", -300))
-    dc.mem_write(0x2200, struct.pack("<q", -2**40))
+    dc.mem_write(0x2200, struct.pack("<q", -(2**40)))
     assert _read_memory(mem_env, addr="0x2000", type="int8")["value"] == 1
     assert _read_memory(mem_env, addr="0x2100", type="int16")["value"] == -300
     assert _read_memory(mem_env, addr="0x2200", type="int64")["value"] == -(2**40)
@@ -280,3 +281,30 @@ def test_module_offset_address_in_tools(mem_env):
     result = _read_memory(mem_env, addr="a.out+0x40", type="int32")
     assert result["value"] == 99
     assert result["symbol"] == "a.out+0x40"
+
+
+def test_find_pointers_aligned_success(mem_env):
+    # Fake debugcore returns aob_hits
+    mem_env.debugcore.aob_hits = [0x5000, 0x5001, 0x5008, 0x5010]
+    result = _find_pointers(mem_env, target_addr="0x123456", alignment=8, limit=10)
+    assert result["success"] is True
+    assert result["target_address"] == hex(0x123456)
+    assert result["alignment"] == 8
+    # 0x5001 is filtered out by alignment
+    assert result["pointers"] == [hex(0x5000), hex(0x5008), hex(0x5010)]
+    assert result["count"] == 3
+    assert "hint" not in result
+
+
+def test_find_pointers_no_match_carries_hint(mem_env):
+    mem_env.debugcore.aob_hits = []
+    result = _find_pointers(mem_env, target_addr="0x123456")
+    assert result["success"] is True
+    assert result["count"] == 0
+    assert result["pointers"] == []
+    assert "hint" in result and "find_what_accesses" in result["hint"]
+
+
+def test_find_pointers_invalid_params(mem_env):
+    assert _find_pointers(mem_env, target_addr="0x1000", alignment=0)["success"] is False
+    assert _find_pointers(mem_env, target_addr="0x1000", limit=0)["success"] is False

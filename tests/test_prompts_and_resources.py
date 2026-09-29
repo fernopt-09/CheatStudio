@@ -11,7 +11,13 @@ import cheatstudio.resources as resources_module
 from cheatstudio.prompts import register as register_prompts
 from cheatstudio.resources import register as register_resources
 
-PROMPT_NAMES = {"recon-process", "find-value", "bake-trainer-workflow", "debug-session"}
+PROMPT_NAMES = {
+    "recon-process",
+    "find-value",
+    "recon-entity",
+    "bake-trainer-workflow",
+    "debug-session",
+}
 RESOURCE_URIS = {"state://current", "table://current", "env://status"}
 
 
@@ -55,9 +61,7 @@ def test_resources_registered(mcp):
 def test_resources_are_json(mcp):
     async def run():
         async with Client(mcp) as client:
-            return {
-                uri: (await client.read_resource(uri))[0].mime_type for uri in RESOURCE_URIS
-            }
+            return {uri: (await client.read_resource(uri))[0].mime_type for uri in RESOURCE_URIS}
 
     mimes = asyncio.run(run())
     assert set(mimes.values()) == {"application/json"}
@@ -104,9 +108,7 @@ def test_env_cache_expires(mcp, monkeypatch):
     resources_module._env_cache.update({"payload": None, "ts": 0.0})
     try:
         assert _read(mcp, "env://status")["success"] is True
-        resources_module._env_cache["ts"] = (
-            time.monotonic() - resources_module._ENV_TTL_SECONDS - 1
-        )
+        resources_module._env_cache["ts"] = time.monotonic() - resources_module._ENV_TTL_SECONDS - 1
         assert _read(mcp, "env://status")["success"] is True  # re-collected after TTL
     finally:
         resources_module._env_cache.update({"payload": None, "ts": 0.0})
@@ -147,6 +149,13 @@ def test_find_value_prompt_substitutes_and_defaults(mcp):
     assert "scan_new" in text and "scan_next" in text and "module+offset" in text
 
 
+def test_recon_entity_prompt(mcp):
+    text = _prompt(mcp, "recon-entity", {"entity_name": "Hero"})
+    assert "**Hero**" in text
+    assert "find_what_accesses" in text and "scan_new" in text
+    assert "base pointer" in text.lower()
+
+
 def test_bake_trainer_prompt(mcp):
     text = _prompt(mcp, "bake-trainer-workflow", {"target_name": "game.bin"})
     assert "**game.bin**" in text
@@ -164,7 +173,7 @@ def test_debug_session_prompt(mcp):
 
 
 def test_release_server_registers_everything():
-    # the shipping instance: 54 tools + 3 resources + 4 prompts
+    # the shipping instance: 56 tools + 3 resources + 5 prompts
     from cheatstudio.server import mcp as server_mcp
 
     async def run():
@@ -175,6 +184,6 @@ def test_release_server_registers_everything():
             return len(tools), {str(r.uri) for r in resources}, {p.name for p in prompts}
 
     tools_n, uris, names = asyncio.run(run())
-    assert tools_n == 54
+    assert tools_n == 56
     assert uris == RESOURCE_URIS
     assert names == PROMPT_NAMES

@@ -5,13 +5,13 @@ Linux processes, built on top of [PINCE](https://github.com/korcankaraokcu/PINCE
 Cheat Engine analog). The server imports PINCE's Qt-free core library `libpince` directly and
 exposes it as MCP tools — no GUI required.
 
-- **54 tools**: process attach, memory read/write, value scanning (libmemscan), freeze engine,
+- **56 tools**: process attach, memory read/write, value scanning (libmemscan), pointer searching, freeze engine,
   cross-format cheat tables, standalone C-trainer baking, breakpoints/watchpoints, registers,
   stack, find-what-accesses, disassembly/assembly, patching with undo, code caves, .so
   injection and a speedhack — plus environment diagnostics.
 - **3 resources** (`state://current`, `table://current`, `env://status`): one-call context
   snapshots.
-- **4 prompts**: `recon-process`, `find-value`, `bake-trainer-workflow`, `debug-session` —
+- **5 prompts**: `recon-process`, `find-value`, `recon-entity`, `bake-trainer-workflow`, `debug-session` —
   ready-made runbooks for the LLM.
 - **Agent skill**: `skills/cheatstudio/SKILL.md` — methodology and safety rules for driving the
   server.
@@ -97,13 +97,13 @@ Non-root (only `create_process` targets) — drop sudo:
 { "command": "/home/kazah/Projects/CheatStudio/.venv/bin/cheatstudio" }
 ```
 
-## Tool catalog (54)
+## Tool catalog (56)
 
 | Group | Tools |
 |---|---|
 | Environment (2) | `check_environment`, `get_server_state` |
 | Process (6) | `list_processes`, `attach`, `create_process`, `detach`, `toggle_attach`, `run_control` |
-| Memory (4) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump` |
+| Memory (5) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump`, `find_pointers` |
 | Modules (3) | `list_modules`, `get_region_info`, `resolve_expression` |
 | Scanner (8) | `scan_new`, `scan_next`, `get_scan_progress`, `stop_scan`, `get_scan_results`, `scan_undo`, `scan_reset`, `aob_scan` |
 | Freeze (5) | `freeze_add`, `freeze_remove`, `freeze_list`, `freeze_set_value`, `freeze_toggle` |
@@ -111,7 +111,7 @@ Non-root (only `create_process` targets) — drop sudo:
 | Trainer (1) | `bake_trainer` |
 | Debug (8) | `get_registers`, `get_stack_trace`, `add_breakpoint`, `add_watchpoint`, `list_breakpoints`, `modify_breakpoint`, `delete_breakpoint`, `find_what_accesses` |
 | Disasm & patch (7) | `disassemble`, `assemble`, `search_instructions`, `nop_instruction`, `patch_instruction`, `restore_instruction`, `list_patches` |
-| Alloc & inject (3) | `allocate_memory`, `free_memory`, `inject_so` |
+| Alloc & inject (4) | `allocate_memory`, `free_memory`, `list_allocations`, `inject_so` |
 | Advanced (2) | `set_speed`, `send_gdb_command` (opt-in via `CHEATSTUDIO_ALLOW_RAW_GDB=1`) |
 
 Full signatures and guards: `skills/cheatstudio/references/tool-catalog.md`; the state machine

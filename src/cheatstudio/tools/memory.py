@@ -80,9 +80,41 @@ def register(mcp) -> None:
     def hex_dump(addr: str, length: int = 64) -> dict:
         """Classic hex dump (offset | hex bytes | ascii) of `length` bytes at addr,
         plus the raw hex string. Capped at 8192 bytes per call.
+
+        NOTE: Dumping memory around a string buffer (std::string) in the heap
+        does NOT reveal the owning C++ object's fields. To find the owning
+        entity struct, search for pointers to this address via find_pointers
+        or use find_what_accesses on a known field.
         """
         with ENGINE_LOCK:
             return _hex_dump(SESSION.get_pince(), addr=addr, length=length)
+
+    @mcp.tool
+    def find_pointers(
+        target_addr: str,
+        alignment: int = 8,
+        limit: int = 100,
+        writable_only: bool = True,
+    ) -> dict:
+        """Find memory locations (pointers) that reference `target_addr`.
+
+        Searches memory of the attached target for pointers holding `target_addr`.
+        By default, searches writable memory regions with 8-byte alignment (int64/uint64
+        pointer convention on x86_64). Does not disrupt active value scanning sessions.
+
+        Use this tool to traverse C++ object graphs:
+        - Given a name string or text buffer, find the parent object/entity pointing to it.
+        - Given an array (e.g. limbs, inventory), find the Character holding the pointer.
+        - NEVER write custom bash/python scripts to scan /proc/<pid>/mem — use find_pointers.
+        """
+        with ENGINE_LOCK:
+            return _find_pointers(
+                SESSION.get_pince(),
+                target_addr=target_addr,
+                alignment=alignment,
+                limit=limit,
+                writable_only=writable_only,
+            )
 
 
 def _open_mem_file(pince, mode: str):
@@ -417,3 +449,60 @@ def _hex_dump(pince, addr, length: int = 64) -> dict:
         "dump": "\n".join(lines),
         "symbol": resolved.symbol,
     }
+
+
+@safe_tool
+def _find_pointers(
+    pince,
+    target_addr: str,
+    alignment: int = 8,
+    limit: int = 100,
+    writable_only: bool = True,
+) -> dict:
+    snapshot = STATE.snapshot(pince.debugcore)
+    require_attached(snapshot)
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        raise CheatStudioError(f"limit must be a positive integer, got {limit!r}")
+    if not isinstance(alignment, int) or isinstance(alignment, bool) or alignment < 1:
+        raise CheatStudioError(f"alignment must be a positive integer, got {alignment!r}")
+    limit = min(limit, 1000)
+
+    resolved = resolve_address(target_addr, pince)
+    addr = resolved.address
+
+    size = _pointer_size(pince)
+    fmt = "<I" if size == 4 else "<Q"
+    needle = struct.pack(fmt, addr)
+    pattern = " ".join(f"{b:02x}" for b in needle)
+
+    raw_matches = pince.debugcore.aob_scan(
+        pattern,
+        writable=True if writable_only else None,
+        limit=limit * 10,
+    )
+    aligned = [m for m in raw_matches if m % alignment == 0][:limit]
+
+    message = f"found {len(aligned)} pointer(s) referencing {hex(addr)}"
+    hint = None
+    if not aligned:
+        hint = (
+            f"No pointers found referencing exact address {hex(addr)}. "
+            "Note: in C++ objects, sub-fields often sit at an offset within a struct. "
+            "If this address is a sub-field (e.g. limbs, HP, inventory), the parent object's "
+            "pointer holds the struct BASE, not this inner offset. "
+            "Use find_what_accesses on this address to discover the base pointer and struct offset."
+        )
+
+    response = {
+        "success": True,
+        "target_address": hex(addr),
+        "target_symbol": resolved.symbol,
+        "pointer_size": size,
+        "alignment": alignment,
+        "count": len(aligned),
+        "pointers": [hex(p) for p in aligned],
+        "message": message,
+    }
+    if hint:
+        response["hint"] = hint
+    return response
