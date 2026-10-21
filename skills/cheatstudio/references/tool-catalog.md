@@ -1,6 +1,6 @@
 # cheatstudio tool catalog
 
-All 54 tools. Every tool returns `{"success": bool, ...}` and, on failure,
+All 64 tools. Every tool returns `{"success": bool, ...}` and, on failure,
 an `error` plus a `corrective_action` naming the fix. Addresses are
 `0x...` | `module+offset` | gdb expression unless stated otherwise.
 Types everywhere: `int8..int64`, `uint8..uint64`, `float`, `double`,
@@ -9,12 +9,15 @@ Types everywhere: `int8..int64`, `uint8..uint64`, `float`, `double`,
 Guards (see `docs/pince_functionality_map.md`): **—** no target needed,
 **A** attached target required, **S** target must be stopped.
 
-## Environment & state (2)
+## Environment, state & daemon (5)
 
 | Tool | Guard | Purpose |
 |---|---|---|
 | `check_environment()` | — | PINCE discovery, libpince import, gdb (embedded-python match), libmemscan + undo cache, ptrace privileges. Every check gets ok/warn/error + actionable detail. |
 | `get_server_state()` | — | One-call dashboard: target pid/name, state machine position, scan session stats, freeze stats, last table file. Never bootstraps libpince. |
+| `activate_engine()` | — | Start and authenticate the privileged CheatStudio engine daemon (Polkit/sudo) on demand. |
+| `deactivate_engine()` | — | Immediately stop the privileged engine daemon and surrender root privileges. |
+| `get_daemon_status()` | — | Operational status of frontend and backend daemons (mode, PIDs, idle time, socket). |
 
 Resources (`state://current`, `table://current`, `env://status`) expose the
 same three views as JSON without tool-call ceremony; `env://status` is
@@ -31,14 +34,17 @@ cached 60 s.
 | `toggle_attach()` | A | Phase-out: gdb detaches, session survives; call again to re-attach |
 | `run_control(action)` | S/R | `pause` / `resume` / `step_into` / `step_over` / `step_out`; steps need STOPPED |
 
-## Memory (4)
+## Memory (7)
 
 | Tool | Guard | Purpose |
 |---|---|---|
-| `read_memory(addr, type="int32", count=1)` | A | count>1 reads a numeric array; string/bytes use count as length |
+| `read_memory(addr, type="int32", count=1)` | A | count>1 reads a sequential numeric array; string/bytes use count as length |
 | `write_memory(addr, type, value)` | A | Encoded via libpince ValueTypes; every write is read-back-verified ("did not stick" errors) |
 | `read_pointer_chain(base, offsets[])` | A | CE semantics: last offset added, not dereferenced. Reports each hop, the final address, the 8-byte value there, and exactly where a NULL broke the chain |
 | `hex_dump(addr, length≤8192)` | A | Classic 16-byte rows + raw hex |
+| `find_pointers(target_addr, alignment=8, limit=100, writable_only=True)` | A | Find aligned pointers referencing `target_addr` across memory regions without disrupting active scan sessions |
+| `inspect_struct(addr, size=128, step=None)` | A | ReClass-style semantic structure dissector: VTables (with C++ RTTI class names & true module offsets), child heap pointers (1-level deref previews), floats, ints, and inline strings |
+| `compare_structs(group_a, group_b=None, size=128, step=4)` | A | Compare structure instances across `group_a` and `group_b` to highlight discriminating (`same_in_a_diff_in_b`), constant, and varying field offsets |
 
 ## Modules & symbols (3)
 
@@ -106,7 +112,7 @@ is mandatory.
 | `delete_breakpoint(id)` | A | Chained watchpoint slots die together |
 | `find_what_accesses(addr, mode="write", duration=3.0, length=4)` | A | CE "find out what accesses this": FIND_CODE watchpoint → target runs for `duration` (0.1..30 s) → per-PC hit counts with registers + disassembly, watchpoints removed, target state restored. Works from RUNNING and STOPPED alike |
 
-## Disasm & patch (7) — capstone/keystone, journaled patching
+## Disasm & patch (10) — capstone/keystone, journaled patching & trampoline hooks
 
 | Tool | Guard | Purpose |
 |---|---|---|
@@ -117,13 +123,17 @@ is mandatory.
 | `patch_instruction(addr, aob)` | A | Replace bytes with a hex string ("90 90 48 31 c0"); journaled + verified |
 | `restore_instruction(addr)` | A | Put the journaled original bytes back |
 | `list_patches()` | A | address, original bytes, current bytes |
+| `install_hook(addr, instructions, keep_original=True, name=None)` | A | Auto-Assembler trampoline hook: steals whole instructions at `addr`, allocates a code cave, assembles `instructions` + stolen bytes + jmp back, and patches `addr` |
+| `remove_hook(name_or_addr)` | A | Restore original instructions at `addr` and free the hook's code cave |
+| `list_hooks()` | A | List active code-cave trampoline hooks |
 
-## Alloc & inject (3)
+## Alloc & inject (4)
 
 | Tool | Guard | Purpose |
 |---|---|---|
 | `allocate_memory(size, executable=True, name=None)` | A | executable → code cave (mmap), else heap (malloc); auto-named `cs_N` when name omitted — keep the name for free_memory |
 | `free_memory(name)` | A | Tries the cave registry, then the heap registry |
+| `list_allocations()` | A | List active allocated code caves and heap chunks with names, sizes and addresses |
 | `inject_so(path)` | A | dlopen-injects a .so via gdb; path is on the target's filesystem |
 
 ## Advanced (2)

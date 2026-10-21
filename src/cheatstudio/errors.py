@@ -85,8 +85,7 @@ def require_attached(snapshot: StateSnapshot) -> None:
     if snapshot.state is TargetState.PHASED_OUT:
         raise CheatStudioError(
             f"target pid {snapshot.pid} is temporarily detached (phase-out)",
-            "call toggle_attach to reattach to it, or detach before choosing "
-            "a different target",
+            "call toggle_attach to reattach to it, or detach before choosing a different target",
         )
 
 

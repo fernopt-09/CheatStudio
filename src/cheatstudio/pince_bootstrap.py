@@ -164,9 +164,7 @@ def prepare_pince_runtime(settings: Settings, trace: list[str] | None = None) ->
     return PinceRuntime(install, libpince_dir, debugcore, lp_utils, scancore, typedefs, tr)
 
 
-def ensure_extracted(
-    appimage: Path, settings: Settings, trace: list[str]
-) -> tuple[Path, Path]:
+def ensure_extracted(appimage: Path, settings: Settings, trace: list[str]) -> tuple[Path, Path]:
     """Extract the AppImage into the cache (once per content key).
 
     Returns ``(libpince_dir, extract_root)``. The cache key is size+mtime, so
@@ -201,9 +199,7 @@ def ensure_extracted(
         raise BootstrapError("AppImage extraction timed out", trace) from exc
     if proc.returncode != 0 or not squash_root.is_dir():
         tail = (proc.stderr or proc.stdout or "").strip()[-400:]
-        raise BootstrapError(
-            f"AppImage extraction failed (rc={proc.returncode}): {tail}", trace
-        )
+        raise BootstrapError(f"AppImage extraction failed (rc={proc.returncode}): {tail}", trace)
 
     libpince_dir = find_libpince_dir(squash_root)
     if libpince_dir is None:

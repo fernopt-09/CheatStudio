@@ -123,9 +123,10 @@ unless noted), **S** = requires STOPPED, **R** = requires not-DRIVING,
 | 49 | `list_patches` | A | get_modified_instructions() view |
 | 50 | `allocate_memory` (tool) | A | allocate_cave (exec) or malloc-backed allocate_memory (data) |
 | 51 | `free_memory` (tool) | A | free_memory, then free_cave fallback |
-| 52 | `inject_so` | A | gdb dlopen injection |
-| 53 | `set_speed` | A | LinuxSpeedhack/WineSpeedhack.set_speed; hooks installed on first call |
-| 54 | `send_gdb_command` | A | Gated by CHEATSTUDIO_ALLOW_RAW_GDB=1 |
+| 52 | `list_allocations` | A | View allocated caves and heap memory chunks |
+| 53 | `inject_so` | A | gdb dlopen injection |
+| 54 | `set_speed` | A | LinuxSpeedhack/WineSpeedhack.set_speed; hooks installed on first call |
+| 55 | `send_gdb_command` | A | Gated by CHEATSTUDIO_ALLOW_RAW_GDB=1 |
 
 Freeze/table/trainer registry-only tools deliberately have **no** target
 guard: preparing a table offline and attaching later is a supported flow.

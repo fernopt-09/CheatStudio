@@ -72,7 +72,7 @@ def test_parse_types_addresses_and_quotes():
 
 
 def test_parse_unsupported_type_is_skipped_with_warning():
-    xml = SAMPLE.replace('4 Bytes', '2 Bytes')  # keep types known, add one bad entry
+    xml = SAMPLE.replace("4 Bytes", "2 Bytes")  # keep types known, add one bad entry
     xml = xml.replace(
         "</CheatEntries>\n</CheatTable>",
         """  <CheatEntry>
@@ -91,12 +91,12 @@ def test_parse_unsupported_type_is_skipped_with_warning():
 
 def test_parse_type_mapping_table():
     rows = [
-        ('a', 'Byte', '0x1'),
-        ('b', '2 Bytes', '0x2'),
-        ('c', '8 Bytes', '0x3'),
-        ('d', 'Double', '0x4'),
-        ('e', 'String', '0x5'),
-        ('f', 'Array of byte', '0x6'),
+        ("a", "Byte", "0x1"),
+        ("b", "2 Bytes", "0x2"),
+        ("c", "8 Bytes", "0x3"),
+        ("d", "Double", "0x4"),
+        ("e", "String", "0x5"),
+        ("f", "Array of byte", "0x6"),
     ]
     body = "\n".join(
         f'<CheatEntry><Description>"{name}"</Description>'

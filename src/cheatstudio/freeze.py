@@ -20,6 +20,7 @@ Locking model (mirrors the scanner, see tools/scanner.py):
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import re
@@ -51,11 +52,25 @@ _FLOAT_FORMATS = {"float": "<f", "double": "<d"}
 NUMERIC_TYPES = (*_INT_FORMATS, *_FLOAT_FORMATS)
 SUPPORTED_TYPES = (*NUMERIC_TYPES, "string", "bytes")
 
-_POINTER_READ_SIZE = 8  # 64-bit targets; matches tools/memory.py's default chain walk
+_POINTER_READ_SIZE = 8  # 64-bit default; dynamic via detect_process_pointer_size
 _MAX_POINTER_OFFSETS = 16
 _MAX_STRING_LENGTH = 4096
 
 _HEX_CLEAN_RE = re.compile(r"[,\s]")
+
+
+def detect_process_pointer_size(pid: int | None) -> int:
+    """Read ELF class from /proc/<pid>/exe: 4 for 32-bit, 8 for 64-bit."""
+    if pid is None:
+        return 8
+    try:
+        with open(f"/proc/{pid}/exe", "rb") as fh:
+            header = fh.read(5)
+            if header.startswith(b"\x7fELF") and len(header) >= 5:
+                return 4 if header[4] == 1 else 8
+    except OSError:
+        pass
+    return 8
 
 
 def type_size(type_name: str) -> int:
@@ -262,6 +277,7 @@ class FreezeManager:
         self._stop = threading.Event()
         self._worker: threading.Thread | None = None
         self._pid: int | None = None
+        self._pointer_size: int = 8
         self._mem = None
 
     # --- registry ---------------------------------------------------------
@@ -313,6 +329,8 @@ class FreezeManager:
                 f"no freeze entry '{entry_id}'", "call freeze_list to see the current entries"
             )
         entry.enabled = (not entry.enabled) if enabled is None else bool(enabled)
+        if entry.enabled and self._pid is not None:
+            self.start()
         return entry
 
     def stats(self) -> dict:
@@ -322,11 +340,12 @@ class FreezeManager:
         return {"total": total, "enabled": enabled, "running": self.is_running()}
 
     # --- target / worker lifecycle ----------------------------------------
-    def set_target(self, pid: int | None) -> None:
+    def set_target(self, pid: int | None, pointer_size: int | None = None) -> None:
         with self._lock:
             if pid != self._pid:
                 self._pid = pid
                 self._drop_mem_locked()
+            self._pointer_size = pointer_size or detect_process_pointer_size(pid)
 
     def is_running(self) -> bool:
         return self._worker is not None and self._worker.is_alive()
@@ -355,6 +374,47 @@ class FreezeManager:
         self.stop()
         self.clear()
         self.set_target(None)
+
+    def on_process_change(self, pince=None) -> None:
+        """Process change hook: stop worker, drop target mem, keep & re-resolve symbolic entries."""
+        from cheatstudio.utils.addrparse import resolve_address
+
+        self.stop()
+        new_pid = getattr(getattr(pince, "debugcore", None), "currentpid", -1)
+        if new_pid in (-1, None):
+            new_pid = None
+
+        with self._lock:
+            self._drop_mem_locked()
+            prev_pid = self._pid
+            self._pid = new_pid
+            if new_pid is not None:
+                self._pointer_size = detect_process_pointer_size(new_pid)
+            if prev_pid is not None:
+                to_remove = []
+                for entry_id, entry in self._entries.items():
+                    expr = entry.address_expr.strip()
+                    is_raw_numeric = expr.startswith("0x") or expr.isdigit()
+                    if is_raw_numeric:
+                        to_remove.append(entry_id)
+                    else:
+                        entry.enabled = False
+                        entry.last_error = None
+                for eid in to_remove:
+                    self._entries.pop(eid, None)
+            surviving = list(self._entries.values())
+
+        if new_pid is not None and pince is not None:
+            for entry in surviving:
+                expr = entry.address_expr.strip()
+                if expr:
+                    try:
+                        resolved = resolve_address(expr, pince)
+                        entry.resolved_address = resolved.address
+                    except Exception:  # noqa: BLE001
+                        pass
+            if any(entry.enabled for entry in surviving):
+                self.start()
 
     def _worker_loop(self) -> None:
         while not self._stop.wait(self._tick_interval):
@@ -400,15 +460,20 @@ class FreezeManager:
                 entry.last_error = None
             except (OSError, ValueError) as exc:
                 entry.last_error = str(exc)
-                if isinstance(exc, OSError):
+                if isinstance(exc, OSError) and getattr(exc, "errno", None) in (
+                    errno.EBADF,
+                    errno.ESRCH,
+                ):
                     with self._lock:
                         self._drop_mem_locked()
+                    break
 
     def _apply_entry(self, mem, entry: FreezeEntry) -> None:
         address = entry.resolved_address
+        ptr_size = self._pointer_size
         for index, offset in enumerate(entry.offsets):
-            raw = mem.read(address, _POINTER_READ_SIZE)
-            if len(raw) < _POINTER_READ_SIZE:
+            raw = mem.read(address, ptr_size)
+            if len(raw) < ptr_size:
                 raise OSError(f"pointer read at {hex(address)} came up short")
             pointer = int.from_bytes(raw, "little")
             if pointer == 0:
@@ -461,9 +526,10 @@ FREEZE_MANAGER = FreezeManager()
 
 
 def _on_process_change() -> None:
-    """reset_for_process_change hook: stale addresses are meaningless on a new
-    target, so stop the worker and drop the registry (ENGINE_LOCK held)."""
-    FREEZE_MANAGER.reset()
+    """reset_for_process_change hook: stop worker, keep offline/table entries (ENGINE_LOCK held)."""
+    from cheatstudio.session import SESSION
+
+    FREEZE_MANAGER.on_process_change(SESSION.pince)
 
 
 STATE.add_reset_hook(_on_process_change)

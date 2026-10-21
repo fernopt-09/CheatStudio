@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+"http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>CheatStudio</vendor>
+  <vendor_url>https://github.com/korcankaraokcu/PINCE</vendor_url>
+
+  <action id="org.cheatstudio.engine.run">
+    <description>Run CheatStudio Privileged Engine</description>
+    <description xml:lang="ru">Запуск привилегированного движка CheatStudio</description>
+    <message>Authentication is required to run CheatStudio Engine (process debugging and memory scanning)</message>
+    <message xml:lang="ru">Требуется аутентификация для запуска движка CheatStudio (отладка процессов и сканирование памяти)</message>
+    <icon_name>utilities-terminal</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/cheatstudio-engine</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

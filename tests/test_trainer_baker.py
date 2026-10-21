@@ -124,8 +124,7 @@ def test_render_source_contains_entries_and_process():
     c_entries, _warnings = to_c_entries([_entry()])
     source = render_source(c_entries, "target")
     entry_line = (
-        '"Player Health", "target", 0x2028, 0, {}, '
-        "VAL_INT32, FRZ_DEFAULT, 7777.0, 1, '1'"
+        '"Player Health", "target", 0x2028, 0, {}, VAL_INT32, FRZ_DEFAULT, 7777.0, 1, \'1\''
     )
     assert entry_line in source
     assert 'static const char *g_process_name = "target";' in source
@@ -138,17 +137,16 @@ def test_render_source_contains_entries_and_process():
 @gcc_available
 def test_bake_produces_runnable_elf(tmp_path):
     output = tmp_path / "test_trainer"
-    result = bake_trainer([_entry(), _entry(description="hp ptr", offsets=[0x18])],
-                          str(output), "target")
+    result = bake_trainer(
+        [_entry(), _entry(description="hp ptr", offsets=[0x18])], str(output), "target"
+    )
     assert result["entries_baked"] == 2
     binary = tmp_path / "test_trainer"
     assert binary.stat().st_mode & 0o111  # executable bit
     assert binary.read_bytes()[:4] == b"\x7fELF"
     assert (tmp_path / "test_trainer.c").exists()
 
-    version = subprocess.run(
-        [str(binary), "--version"], capture_output=True, text=True, timeout=10
-    )
+    version = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=10)
     assert version.returncode == 0
     assert "cheatstudio-trainer" in version.stdout
 
@@ -192,3 +190,35 @@ def test_all_numeric_types_compile(tmp_path):
     ]
     result = bake_trainer(entries, str(tmp_path / "all_types"), "target")
     assert result["entries_baked"] == 10
+
+
+@gcc_available
+def test_bake_trainer_tool_fixes_ownership_when_root(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from cheatstudio.freeze import FreezeManager
+    from cheatstudio.session import SESSION
+    from cheatstudio.tools import trainer as trainer_tools
+
+    mgr = FreezeManager()
+    mgr.add(_entry())
+    monkeypatch.setattr(trainer_tools, "FREEZE_MANAGER", mgr)
+
+    chowned = []
+    monkeypatch.setattr(
+        trainer_tools,
+        "fix_ownership",
+        lambda path, user: chowned.append((str(path), user)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        SESSION,
+        "settings",
+        replace(SESSION.settings, is_root=True, sudo_user="testuser"),
+    )
+    out = tmp_path / "trainer_root"
+    res = trainer_tools._bake_trainer(None, str(out), "target")
+    assert res["success"] is True
+    assert (str(out), "testuser") in chowned
+    assert (f"{out}.c", "testuser") in chowned
+

@@ -449,6 +449,15 @@ def _scan_new(
     if not isinstance(alignment, int) or isinstance(alignment, bool) or alignment < 1:
         raise CheatStudioError(f"alignment must be a positive integer, got {alignment!r}")
 
+    had_previous_session = SCAN_MANAGER.session_active()
+    previous_count = SCAN_MANAGER.last_count()
+    previous_warning = None
+    if had_previous_session and previous_count is not None and previous_count > 0:
+        previous_warning = (
+            f"Previous scan session ({previous_count} matches) was discarded; "
+            "scan_new started a fresh scan. Use scan_next to narrow existing results."
+        )
+
     memscan = pince.scancore.memscan
     memscan.reset()
     if SCAN_MANAGER.attached_pid() != debugcore.currentpid:
@@ -465,9 +474,10 @@ def _scan_new(
         value2=val2,
         wait_timeout=wait_timeout,
     )
-    return _scan_response(
-        pince, wait_timeout, type=type_name, scan_type=scan_type_name, alignment=alignment
-    )
+    extra = {"type": type_name, "scan_type": scan_type_name, "alignment": alignment}
+    if previous_warning:
+        extra["warning"] = previous_warning
+    return _scan_response(pince, wait_timeout, **extra)
 
 
 @safe_tool
@@ -527,6 +537,7 @@ def _get_scan_progress(pince) -> dict:
     return response
 
 
+@safe_tool
 def _stop_scan(pince) -> dict:
     # No ENGINE_LOCK: set_stop_flag is thread-safe against the running scan.
     if not SCAN_MANAGER.is_scanning():
@@ -561,9 +572,7 @@ def _get_scan_results(pince, offset: int = 0, limit: int = 100) -> dict:
     memscan = pince.scancore.memscan
     total = memscan.get_match_count()
     view = _serialize_match
-    results = [
-        view(item) for item in itertools.islice(memscan.matches(), offset, offset + limit)
-    ]
+    results = [view(item) for item in itertools.islice(memscan.matches(), offset, offset + limit)]
     return {
         "success": True,
         "total": total,
@@ -615,9 +624,7 @@ def _decode_numeric_value(stored, info) -> object:
 def _scan_undo(pince) -> dict:
     require_attached(STATE.snapshot(pince.debugcore))
     if SCAN_MANAGER.is_scanning():
-        raise CheatStudioError(
-            "a scan is still running", "wait for it to finish before undoing"
-        )
+        raise CheatStudioError("a scan is still running", "wait for it to finish before undoing")
     if not SCAN_MANAGER.session_active():
         raise CheatStudioError("no scan session to undo", "call scan_new first")
     pince.scancore.memscan.undo_scan()

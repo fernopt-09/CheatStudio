@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 
 from cheatstudio.errors import CheatStudioError, safe_tool
 from cheatstudio.freeze import FREEZE_MANAGER
 from cheatstudio.session import ENGINE_LOCK, SESSION
+from cheatstudio.settings import fix_ownership
 from cheatstudio.state import STATE, TargetState
 from cheatstudio.trainer import bake_trainer as bake
 
@@ -33,9 +35,7 @@ def register(mcp) -> None:
         <output_path>.c.
         """
         with ENGINE_LOCK:
-            return _bake_trainer(
-                SESSION.pince, output_path=output_path, process_name=process_name
-            )
+            return _bake_trainer(SESSION.pince, output_path=output_path, process_name=process_name)
 
 
 def _region_resolver(pince, pid: int):
@@ -61,8 +61,7 @@ def _region_resolver(pince, pid: int):
         else:
             modules[path] = (start_i, end_i, start_i - offset_i)
     entries = [
-        (start, end, os.path.basename(path), base)
-        for path, (start, end, base) in modules.items()
+        (start, end, os.path.basename(path), base) for path, (start, end, base) in modules.items()
     ]
 
     def resolve(address: int):
@@ -107,6 +106,10 @@ def _bake_trainer(pince, output_path: str, process_name) -> dict:
             resolver = _region_resolver(pince, snapshot_state.pid)
 
     result = bake(entries, str(output_path), process_name, module_for_address=resolver)
+    settings = SESSION.settings
+    if settings.is_root and settings.sudo_user:
+        fix_ownership(Path(result["output_path"]), settings.sudo_user)
+        fix_ownership(Path(result["source_path"]), settings.sudo_user)
     return {
         "success": True,
         "process_name": process_name,

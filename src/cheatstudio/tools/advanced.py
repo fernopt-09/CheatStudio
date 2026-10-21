@@ -132,6 +132,13 @@ def _send_gdb_command(pince, command) -> dict:
             "restart the server with CHEATSTUDIO_ALLOW_RAW_GDB=1 to enable this "
             "escape-hatch; everything else in the toolset is the safe path",
         )
+    snapshot = STATE.snapshot(pince.debugcore)
+    require_attached(snapshot)
+    if not snapshot.gdb_initialized:
+        raise CheatStudioError(
+            "gdb is not initialized",
+            "attach to a process first before sending raw gdb commands",
+        )
     text = str(command).strip()
     if not text:
         raise CheatStudioError("command is empty", "example: 'info registers'")

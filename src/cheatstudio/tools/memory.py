@@ -128,7 +128,7 @@ def register(mcp) -> None:
 
         Instead of raw hex dumps, this tool interprets each 4/8-byte slot with heuristic
         type inference:
-        - Detects code / VTable pointers (linking to module+offset).
+        - Detects code / VTable pointers (linking to module+offset and C++ RTTI class names).
         - Detects heap/data pointers with automatic 1-level dereference preview
           (strings, float arrays, nested pointers).
         - Detects game numbers (float32, float64, int32, int64).
@@ -141,6 +141,32 @@ def register(mcp) -> None:
             return _inspect_struct(
                 SESSION.get_pince(),
                 addr=addr,
+                size=size,
+                step=step,
+            )
+
+    @mcp.tool
+    def compare_structs(
+        group_a: list[str],
+        group_b: list[str] | None = None,
+        size: int = 128,
+        step: int = 4,
+    ) -> dict:
+        """Compare memory layouts across two groups of struct addresses (CE Structure Compare).
+
+        Given 1+ base addresses in `group_a` (e.g. player instances) and optionally 1+ base
+        addresses in `group_b` (e.g. enemy instances), compares every slot from +0x000 to `size`
+        and classifies each offset:
+        - 'same_in_a_diff_in_b': identical across group_a and different from group_b
+          (ideal for finding team/faction IDs, is_player flags, or VTables).
+        - 'constant_all': identical across every instance.
+        - 'varies': differs per instance (e.g. individual HP, coordinates, pointers).
+        """
+        with ENGINE_LOCK:
+            return _compare_structs(
+                SESSION.get_pince(),
+                group_a=group_a,
+                group_b=group_b,
                 size=size,
                 step=step,
             )
@@ -537,6 +563,42 @@ def _find_pointers(
     return response
 
 
+def _demangle_rtti_name(raw_name: str) -> str | None:
+    """Demangle Itanium C++ ABI typeinfo names ('11SquadLeader', 'N4Game4UnitE') or MSVC RTTI."""
+    s = raw_name.strip()
+    if not s:
+        return None
+    # MSVC RTTI: .?AVClassName@@ or .?AUClassName@@
+    if s.startswith((".?AV", ".?AU")) and "@@" in s:
+        body = s[4 : s.index("@@")]
+        parts = [p for p in reversed(body.split("@")) if p]
+        return "::".join(parts) if parts else None
+
+    if s.startswith("_ZTI"):
+        s = s[4:]
+    if s.startswith("N") and s.endswith("E"):
+        s = s[1:-1]
+
+    parts: list[str] = []
+    idx = 0
+    n = len(s)
+    while idx < n and s[idx].isdigit():
+        num_start = idx
+        while idx < n and s[idx].isdigit():
+            idx += 1
+        length = int(s[num_start:idx])
+        if length <= 0 or idx + length > n:
+            return None
+        ident = s[idx : idx + length]
+        if not ident.replace("_", "a").isalnum():
+            return None
+        parts.append(ident)
+        idx += length
+    if parts and idx == n:
+        return "::".join(parts)
+    return None
+
+
 @safe_tool
 def _inspect_struct(pince, addr: str, size: int = 128, step: int | None = None) -> dict:
     snapshot = STATE.snapshot(pince.debugcore)
@@ -569,24 +631,64 @@ def _inspect_struct(pince, addr: str, size: int = 128, step: int | None = None) 
             "check the region with get_region_info(addr)",
         )
 
-    # Gather memory regions for pointer classification
+    # Gather memory regions and compute true module bases (min(start - file_offset) per module)
     regions_raw = getattr(pince.utils, "get_regions", lambda pid: [])(pince.debugcore.currentpid)
     parsed_regions = []
+    module_bases: dict[str, int] = {}
     for entry in regions_raw:
         if len(entry) >= 7:
             try:
                 r_start = int(entry[0], 16)
                 r_end = int(entry[1], 16)
                 r_perms = entry[2]
-                r_path = entry[6].rsplit("/", 1)[-1] if entry[6] else ""
-                parsed_regions.append((r_start, r_end, r_perms, r_path))
+                r_offset = int(entry[3], 16) if entry[3] else 0
+                full_path = entry[6] or ""
+                r_path = full_path.rsplit("/", 1)[-1] if full_path else ""
+                if full_path and not full_path.startswith("["):
+                    cand_base = r_start - r_offset
+                    if full_path not in module_bases or cand_base < module_bases[full_path]:
+                        module_bases[full_path] = cand_base
+                parsed_regions.append((r_start, r_end, r_perms, r_path, full_path))
             except (ValueError, TypeError):
                 continue
 
     def find_region(val: int):
-        for r_start, r_end, r_perms, r_path in parsed_regions:
+        for r_start, r_end, r_perms, r_path, full_path in parsed_regions:
             if r_start <= val < r_end:
-                return r_perms, r_path, r_start
+                mod_base = module_bases.get(full_path, r_start)
+                return r_perms, r_path, mod_base
+        return None
+
+    ptr_fmt = "<I" if ptr_size == 4 else "<Q"
+
+    def read_ptr_at(handle, addr_to_read: int) -> int | None:
+        try:
+            handle.seek(addr_to_read)
+            raw = handle.read(ptr_size)
+            if len(raw) == ptr_size:
+                return struct.unpack(ptr_fmt, raw)[0]
+        except Exception:
+            pass
+        return None
+
+    def probe_rtti_class(handle, vtable_addr: int) -> str | None:
+        if vtable_addr < ptr_size:
+            return None
+        typeinfo_ptr = read_ptr_at(handle, vtable_addr - ptr_size)
+        if not typeinfo_ptr or not find_region(typeinfo_ptr):
+            return None
+        # Itanium ABI: typeinfo struct has [vtable_ptr, name_ptr]
+        name_ptr = read_ptr_at(handle, typeinfo_ptr + ptr_size)
+        if name_ptr and find_region(name_ptr):
+            try:
+                handle.seek(name_ptr)
+                raw = handle.read(64)
+                cstr = raw.split(b"\x00", 1)[0].decode("ascii", "ignore")
+                demangled = _demangle_rtti_name(cstr)
+                if demangled:
+                    return demangled
+            except Exception:
+                pass
         return None
 
     def deref_preview(handle, target_ptr: int) -> str:
@@ -649,16 +751,32 @@ def _inspect_struct(pince, addr: str, size: int = 128, step: int | None = None) 
             ptr_info = None
             reg = find_region(int_val)
             if reg is not None:
-                perms, path, reg_start = reg
-                if "x" in perms:
+                perms, path, mod_base = reg
+                is_code = "x" in perms
+                is_rodata_vtable = False
+                if not is_code and "r" in perms and path and not path.startswith("["):
+                    first_entry = read_ptr_at(mem_handle, int_val)
+                    if first_entry is not None:
+                        target_reg = find_region(first_entry)
+                        if target_reg is not None and "x" in target_reg[0]:
+                            is_rodata_vtable = True
+
+                if is_code or is_rodata_vtable:
                     mod_name = path or "code"
-                    mod_offset = hex(int_val - reg_start)
+                    mod_offset = hex(int_val - mod_base)
+                    class_name = probe_rtti_class(mem_handle, int_val)
+                    desc = f"VTable/Code -> {mod_name}+{mod_offset}"
+                    if class_name:
+                        desc += f" (class: {class_name})"
                     ptr_info = {
                         "type": "vtable/code",
                         "target": hex(int_val),
                         "module": mod_name,
-                        "description": f"VTable/Code -> {mod_name}+{mod_offset}",
+                        "offset": mod_offset,
+                        "description": desc,
                     }
+                    if class_name:
+                        ptr_info["class_name"] = class_name
                 elif "r" in perms:
                     preview = deref_preview(mem_handle, int_val)
                     ptr_info = {
@@ -726,4 +844,92 @@ def _inspect_struct(pince, addr: str, size: int = 128, step: int | None = None) 
         "field_count": len(fields),
         "fields": fields,
         "dissection": "\n".join(summary_lines),
+    }
+
+
+@safe_tool
+def _compare_structs(
+    pince,
+    group_a: list[str],
+    group_b: list[str] | None = None,
+    size: int = 128,
+    step: int = 4,
+) -> dict:
+    snapshot = STATE.snapshot(pince.debugcore)
+    require_attached(snapshot)
+    if not group_a or not isinstance(group_a, list):
+        raise CheatStudioError("group_a must be a non-empty list of struct base addresses")
+    group_b = list(group_b or [])
+    if not isinstance(size, int) or isinstance(size, bool) or size < 4:
+        raise CheatStudioError(f"size must be an integer >= 4, got {size!r}")
+    size = min(size, _MAX_STRUCT_SIZE)
+    if not isinstance(step, int) or isinstance(step, bool) or step not in (4, 8):
+        raise CheatStudioError(f"step must be 4 or 8, got {step!r}")
+
+    addrs_a = [resolve_address(a, pince).address for a in group_a]
+    addrs_b = [resolve_address(b, pince).address for b in group_b]
+
+    buffers_a = [_read_raw(pince, addr, size) for addr in addrs_a]
+    buffers_b = [_read_raw(pince, addr, size) for addr in addrs_b]
+
+    offsets_out = []
+    discriminating_offsets = []
+
+    for offset in range(0, size - step + 1, step):
+        chunks_a = [buf[offset : offset + step] for buf in buffers_a]
+        chunks_b = [buf[offset : offset + step] for buf in buffers_b]
+
+        ints_a = [struct.unpack("<i", c[:4])[0] for c in chunks_a]
+        ints_b = [struct.unpack("<i", c[:4])[0] for c in chunks_b]
+        flts_a = [
+            round(struct.unpack("<f", c[:4])[0], 4)
+            if not math.isnan(struct.unpack("<f", c[:4])[0])
+            and not math.isinf(struct.unpack("<f", c[:4])[0])
+            else None
+            for c in chunks_a
+        ]
+        flts_b = [
+            round(struct.unpack("<f", c[:4])[0], 4)
+            if not math.isnan(struct.unpack("<f", c[:4])[0])
+            and not math.isinf(struct.unpack("<f", c[:4])[0])
+            else None
+            for c in chunks_b
+        ]
+
+        same_a = len(set(chunks_a)) == 1
+        all_chunks = chunks_a + chunks_b
+        same_all = len(set(all_chunks)) == 1
+
+        if same_all:
+            classification = "constant_all"
+        elif same_a and chunks_b and set(chunks_a).isdisjoint(set(chunks_b)):
+            classification = "same_in_a_diff_in_b"
+        elif same_a and not chunks_b:
+            classification = "constant_in_a"
+        else:
+            classification = "varies"
+
+        offset_str = f"+0x{offset:03x}"
+        if classification == "same_in_a_diff_in_b":
+            discriminating_offsets.append(offset_str)
+
+        offsets_out.append(
+            {
+                "offset": offset_str,
+                "classification": classification,
+                "group_a_int32": ints_a,
+                "group_b_int32": ints_b,
+                "group_a_float": flts_a,
+                "group_b_float": flts_b,
+            }
+        )
+
+    return {
+        "success": True,
+        "group_a": [hex(a) for a in addrs_a],
+        "group_b": [hex(b) for b in addrs_b],
+        "size": size,
+        "step": step,
+        "discriminating_offsets": discriminating_offsets,
+        "offsets": offsets_out,
     }

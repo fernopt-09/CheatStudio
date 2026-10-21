@@ -11,7 +11,12 @@ from cheatstudio.tools import inject as inject_module
 from cheatstudio.tools import patch as patch_module
 from cheatstudio.tools.advanced import _send_gdb_command, _set_speed
 from cheatstudio.tools.disasm import _assemble, _disassemble, _search_instructions
-from cheatstudio.tools.inject import _allocate_memory, _free_memory, _inject_so
+from cheatstudio.tools.inject import (
+    _allocate_memory,
+    _free_memory,
+    _inject_so,
+    _list_allocations,
+)
 from cheatstudio.tools.patch import (
     _list_patches,
     _nop_instruction,
@@ -27,6 +32,7 @@ CODE = b"\x89\xc0" * 8  # fake stream: 8 two-byte "mov" instructions
 def t9_env(monkeypatch):
     pince = make_fake_pince()
     pince.debugcore.currentpid = 100
+    pince.debugcore.gdb_initialized = True
     pince.debugcore.inferior_status = INFERIOR_STOPPED
     pince.debugcore.current_process_identity = (100, "start-time")
     pince.debugcore.symbols["&code"] = ("0x401000", "0x401000", "code")
@@ -48,6 +54,7 @@ def t9_env(monkeypatch):
             "/usr/lib/libc.so.6",
         ),
     ]
+
     # code reads go through /proc/<pid>/mem in production; the fake's memory
     # plays that role in unit tests
     def fake_code_read(pince, address, length):
@@ -191,6 +198,42 @@ def test_list_patches_reports_current_bytes(t9_env):
     assert entry["current_aob"] == "90 90"
 
 
+def test_install_list_and_remove_hook(t9_env):
+    from cheatstudio.tools.patch import _install_hook, _list_hooks, _remove_hook
+
+    # CODE at 0x401000 is 8 two-byte instructions (b"\x89\xc0" * 8)
+    # 5-byte jmp rel32 requires stealing 3 two-byte instructions = 6 bytes (5-byte jmp + 1 NOP)
+    hooked = _install_hook(
+        t9_env,
+        addr="&code",
+        instructions="nop; nop",
+        keep_original=True,
+        name="godmode_hook",
+    )
+    assert hooked["success"] is True
+    assert hooked["name"] == "godmode_hook"
+    assert hooked["target_address"] == hex(0x401000)
+    assert hooked["stolen_size"] == 6
+    assert hooked["original_aob"] == "89 c0 89 c0 89 c0"
+
+    # First byte at 0x401000 is E9 (jmp rel32), 6th byte is 0x90 (NOP padding)
+    patched_target = t9_env.debugcore.mem_read_bytes(0x401000, 6)
+    assert patched_target[0] == 0xE9
+    assert patched_target[5] == 0x90
+
+    listed = _list_hooks(t9_env)
+    assert listed["success"] is True
+    assert listed["count"] == 1
+    assert listed["hooks"][0]["name"] == "godmode_hook"
+
+    removed = _remove_hook(t9_env, name_or_addr="godmode_hook")
+    assert removed["success"] is True
+    # Original bytes restored at 0x401000
+    assert t9_env.debugcore.mem_read_bytes(0x401000, 6) == b"\x89\xc0" * 3
+    assert _list_hooks(t9_env)["count"] == 0
+
+
+
 # --- allocation / injection ---------------------------------------------------------
 
 
@@ -216,6 +259,25 @@ def test_free_memory_falls_back_to_cave_registry(t9_env):
     assert freed["success"] is True and freed["registry"] == "cave"
     missing = _free_memory(t9_env, name="cave1")
     assert missing["success"] is False
+
+
+def test_list_allocations(t9_env):
+    empty = _list_allocations(t9_env)
+    assert empty["success"] is True
+    assert empty["count"] == 0
+    assert empty["allocations"] == []
+
+    _allocate_memory(t9_env, size=64, executable=True, name="cave1")
+    _allocate_memory(t9_env, size=128, executable=False, name="heap1")
+
+    listed = _list_allocations(t9_env)
+    assert listed["success"] is True
+    assert listed["count"] == 2
+    names = {a["name"] for a in listed["allocations"]}
+    assert names == {"cave1", "heap1"}
+    c1 = next(a for a in listed["allocations"] if a["name"] == "cave1")
+    assert c1["executable"] is True
+    assert c1["size"] == 64
 
 
 def test_inject_so(t9_env, tmp_path):
@@ -280,3 +342,18 @@ def test_send_gdb_command_enabled(t9_env, monkeypatch):
     assert result["output"] == "fake gdb output"
     assert t9_env.debugcore.send_command_calls == ["info registers"]
     assert _send_gdb_command(t9_env, command="   ")["success"] is False
+
+
+def test_send_gdb_command_requires_attached_and_initialized(t9_env, monkeypatch):
+    monkeypatch.setattr(SESSION, "settings", type("S", (), {"allow_raw_gdb": True})())
+
+    t9_env.debugcore.currentpid = -1
+    result = _send_gdb_command(t9_env, command="info registers")
+    assert result["success"] is False
+    assert "attach" in result["corrective_action"].lower()
+
+    t9_env.debugcore.currentpid = 100
+    t9_env.debugcore.gdb_initialized = False
+    result = _send_gdb_command(t9_env, command="info registers")
+    assert result["success"] is False
+    assert "not initialized" in result["error"].lower()

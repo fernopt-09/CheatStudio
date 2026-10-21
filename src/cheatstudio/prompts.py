@@ -97,6 +97,46 @@ breakpoint/watchpoint work).
 Stop after step 4 with a proposed instrumentation plan.
 """
 
+_RECON_ENTITY_BODY = """\
+Target entity: **{entity_name}** (character, squad, player, vehicle, or inventory).
+
+Discover the entity's base structure and map its fields. Work strictly in this order;
+DO NOT guess struct layouts from raw bytes around a string:
+
+1. Known Anchor Check:
+   - Do you already have a verified address belonging to this entity or its faction
+     (e.g. currency, health, ammo, or a known stat)?
+   - If YES: Put a hardware watchpoint on that address:
+     `find_what_accesses(known_address, duration=2.0)`.
+     The CPU registers in the resulting hits (RBX, RCX, RDI, RSI...) hold the base pointer
+     of the entity struct, and the instruction (e.g. `mov eax, [rbx + 0x48]`) reveals the
+     field offset. Jump to step 4 with this base pointer.
+   - If NO: Proceed to step 2 or 3.
+
+2. Dynamic Stat Tracking (if a numeric stat is known and can change):
+   - In modern 3D games, stats/skills are almost always 32-bit floats (`float`), not int64.
+   - Start a fresh scan: `scan_new(type="float", scan_type="exact", value=current_val)`.
+   - Ask me to perform an action to change that stat in-game.
+   - Narrow with `scan_next(scan_type="exact", value=new_val)`. Repeat until 1-2 addresses survive.
+   - Once isolated, DO NOT guess neighboring fields: immediately run `find_what_accesses` on
+     the isolated stat address to trap the code and extract the base register.
+
+3. String Pointer Lookup (if starting strictly from an entity name):
+   - Find the name string: `scan_new(type="string", value="{entity_name}")`.
+   - In C++, string buffers in heap or SSO buffers do NOT embed the entity fields after them.
+   - To find the owning struct, search for pointers TO the string buffer:
+     `scan_new(type="int64", scan_type="exact", value=str_addr)` (or 32-bit if target is 32-bit).
+   - Any resulting match is an object containing a pointer to this name!
+
+4. Structure Mapping & Verification:
+   - From the base pointer, read memory at expected offsets (`base + 0x00 .. base + 0x100`).
+   - If disassembly from `find_what_accesses` showed other field offsets, map them first.
+   - Never rationalize mismatched numbers with imaginary XP curves or multipliers: if values
+     contradict the in-game display, you are looking at the wrong address or wrong type.
+   - Verify offsets by asking me to change one stat and checking that only the targeted
+     offset updates.
+"""
+
 
 def register(mcp) -> None:
     @mcp.prompt(name="recon-process")
@@ -108,6 +148,11 @@ def register(mcp) -> None:
     def find_value(description: str, data_type: str = "int32") -> str:
         """The classic scan->narrow->verify loop for one game value (gold, health, ammo...)."""
         return _FIND_VALUE_BODY.format(description=description, data_type=data_type)
+
+    @mcp.prompt(name="recon-entity")
+    def recon_entity(entity_name: str) -> str:
+        """Discover an entity structure (character, squad, vehicle) and map its fields."""
+        return _RECON_ENTITY_BODY.format(entity_name=entity_name)
 
     @mcp.prompt(name="bake-trainer-workflow")
     def bake_trainer_workflow(target_name: str) -> str:

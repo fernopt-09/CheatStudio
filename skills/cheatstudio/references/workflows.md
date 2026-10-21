@@ -148,7 +148,60 @@ Loading BEFORE attaching keeps stored addresses; loading AFTER attaching
 re-resolves every `module+offset`/expression against the live map — the
 latter is what you want on a fresh run.
 
-## W7 — Anti-pattern epilogue (what NOT to retry)
+## W7 — Entity & Structure Discovery (Characters, Squads, Inventories)
+
+*User: "Find my character 'Hero' in squad 'Squad_1', and map all their stats (Strength, Agility, Athletics...)."*
+
+### Path A: From a known field (Fastest & most reliable)
+Suppose you already found Currency/Gold (`0x219d94e8`) or a single stat:
+
+```
+# 1. Place a watchpoint on the known address to capture accessing instructions
+find_what_accesses(addr="0x219d94e8", duration=2.0)
+  → hits: [{pc: "0x140223a10", disasm: "mov eax, [rbx + 0x48]",
+            registers: {rbx: "0x219d94a0", ...}}]
+# 2. Extract base pointer and offset:
+#    Offset of currency is 0x48; RBX = 0x219d94a0 is the Squad/Faction struct base!
+# 3. Disassemble surrounding code to see other fields or unit list:
+disassemble(addr_or_expr="0x140223a00", count=16)
+  → instructions accessing [rbx + 0x50] (unit count), [rbx + 0x58] (pointer to units array)
+# 4. Traverse units array to reach character structs:
+read_pointer_chain(base="0x219d94a0", offsets=[0x58, 0x00]) # first member
+```
+
+### Path B: Dynamic float stat narrowing
+When no other anchor exists:
+
+```
+# 1. Start a fresh float scan for current stat (e.g. Athletics = 3)
+scan_new(type="float", scan_type="exact", value=3.0)
+  → {match_count: 85200}
+*User: performs action → Athletics grows to 4*
+# 2. Narrow without starting a new scan!
+scan_next(scan_type="exact", value=4.0)
+  → {match_count: 2}
+get_scan_results()
+  → [{address: "0x4a609e7c", value: 4.0}, {address: "0x4a609e84", value: 4.0}]
+# 3. DO NOT guess neighbor fields in hex dumps! Trap the base pointer immediately:
+find_what_accesses(addr="0x4a609e7c", duration=2.0)
+  → hit: "fadd dword ptr [rcx + 0x64]", registers: {rcx: "0x4a609e18"}
+# 4. RCX is the Character struct base; 0x64 is the Athletics offset!
+```
+
+### Path C: Pointer search from name string
+
+```
+# 1. Scan for the name string
+scan_new(type="string", value="Hero")
+  → {results: [{address: "0x1a3fed08"}]}
+# 2. In C++, std::string buffers do NOT embed the character struct after them.
+#    Search for POINTERS TO the string buffer:
+scan_new(type="int64", scan_type="exact", value=0x1a3fed08)
+  → {results: [{address: "0x4a609e20"}]}
+# 3. 0x4a609e20 is the 'name' pointer inside the Character struct!
+```
+
+## W8 — Anti-pattern epilogue (what NOT to retry)
 
 ```
 attach("4242")                # digit = PID needle; fine

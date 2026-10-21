@@ -5,10 +5,10 @@ Linux processes, built on top of [PINCE](https://github.com/korcankaraokcu/PINCE
 Cheat Engine analog). The server imports PINCE's Qt-free core library `libpince` directly and
 exposes it as MCP tools — no GUI required.
 
-- **57 tools**: process attach, memory read/write, value scanning (libmemscan), pointer searching, struct inspection, freeze engine,
+- **64 tools**: process attach, memory read/write, value scanning (libmemscan), pointer searching, struct inspection & comparison, freeze engine,
   cross-format cheat tables, standalone C-trainer baking, breakpoints/watchpoints, registers,
-  stack, find-what-accesses, disassembly/assembly, patching with undo, code caves, .so
-  injection and a speedhack — plus environment diagnostics.
+  stack, find-what-accesses, disassembly/assembly, patching with undo, code-cave trampoline hooks, .so
+  injection, speedhack, and dual-daemon privilege management — plus environment diagnostics.
 - **3 resources** (`state://current`, `table://current`, `env://status`): one-call context
   snapshots.
 - **5 prompts**: `recon-process`, `find-value`, `recon-entity`, `bake-trainer-workflow`, `debug-session` —
@@ -97,20 +97,20 @@ Non-root (only `create_process` targets) — drop sudo:
 { "command": "/home/kazah/Projects/CheatStudio/.venv/bin/cheatstudio" }
 ```
 
-## Tool catalog (57)
+## Tool catalog (64)
 
 | Group | Tools |
 |---|---|
-| Environment (2) | `check_environment`, `get_server_state` |
+| Environment & Daemon (5) | `check_environment`, `get_server_state`, `activate_engine`, `deactivate_engine`, `get_daemon_status` |
 | Process (6) | `list_processes`, `attach`, `create_process`, `detach`, `toggle_attach`, `run_control` |
-| Memory (6) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump`, `find_pointers`, `inspect_struct` |
+| Memory (7) | `read_memory`, `write_memory`, `read_pointer_chain`, `hex_dump`, `find_pointers`, `inspect_struct`, `compare_structs` |
 | Modules (3) | `list_modules`, `get_region_info`, `resolve_expression` |
 | Scanner (8) | `scan_new`, `scan_next`, `get_scan_progress`, `stop_scan`, `get_scan_results`, `scan_undo`, `scan_reset`, `aob_scan` |
 | Freeze (5) | `freeze_add`, `freeze_remove`, `freeze_list`, `freeze_set_value`, `freeze_toggle` |
 | Table (5) | `table_save`, `table_load`, `table_import_ce`, `table_import_pince`, `table_clear` |
 | Trainer (1) | `bake_trainer` |
 | Debug (8) | `get_registers`, `get_stack_trace`, `add_breakpoint`, `add_watchpoint`, `list_breakpoints`, `modify_breakpoint`, `delete_breakpoint`, `find_what_accesses` |
-| Disasm & patch (7) | `disassemble`, `assemble`, `search_instructions`, `nop_instruction`, `patch_instruction`, `restore_instruction`, `list_patches` |
+| Disasm & patch (10) | `disassemble`, `assemble`, `search_instructions`, `nop_instruction`, `patch_instruction`, `restore_instruction`, `list_patches`, `install_hook`, `remove_hook`, `list_hooks` |
 | Alloc & inject (4) | `allocate_memory`, `free_memory`, `list_allocations`, `inject_so` |
 | Advanced (2) | `set_speed`, `send_gdb_command` (opt-in via `CHEATSTUDIO_ALLOW_RAW_GDB=1`) |
 

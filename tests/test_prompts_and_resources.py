@@ -84,6 +84,42 @@ def test_table_resource_shape(mcp):
     assert {"count", "entries"} <= set(payload)
 
 
+def test_table_and_env_resources_in_dual_daemon_mode(mcp, monkeypatch):
+    called_methods = []
+
+    class FakeIPC:
+        def call(self, method, timeout=2.0, **kwargs):
+            called_methods.append(method)
+            if method == "freeze_list":
+                return {"success": True, "count": 1, "entries": [{"id": "rec_1"}]}
+            if method == "check_environment":
+                return {"success": True, "from_engine": True}
+            return {"success": False, "error": f"Unknown engine tool: {method}"}
+
+    class FakeBridge:
+        client = FakeIPC()
+
+        def is_engine_alive(self):
+            return True
+
+    monkeypatch.setattr("cheatstudio.bridge.is_standalone", lambda: False)
+    monkeypatch.setattr("cheatstudio.bridge.get_bridge_client", lambda: FakeBridge())
+    resources_module._env_cache.update({"payload": None, "ts": 0.0})
+    try:
+        table_payload = _read(mcp, "table://current")
+        assert table_payload["success"] is True
+        assert table_payload["count"] == 1
+        assert "freeze_list" in called_methods
+        assert "list_frozen" not in called_methods
+
+        env_payload = _read(mcp, "env://status")
+        assert env_payload.get("from_engine") is True
+        assert "check_environment" in called_methods
+    finally:
+        resources_module._env_cache.update({"payload": None, "ts": 0.0})
+
+
+
 def test_env_resource_uses_cache(mcp, monkeypatch):
     calls = {"n": 0}
 
@@ -184,6 +220,8 @@ def test_release_server_registers_everything():
             return len(tools), {str(r.uri) for r in resources}, {p.name for p in prompts}
 
     tools_n, uris, names = asyncio.run(run())
-    assert tools_n == 57
+    # 61 reverse engineering tools + 3 daemon management tools
+    # (activate_engine, deactivate_engine, get_daemon_status)
+    assert tools_n == 64
     assert uris == RESOURCE_URIS
     assert names == PROMPT_NAMES

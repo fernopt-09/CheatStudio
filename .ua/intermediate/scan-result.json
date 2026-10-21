@@ -1,0 +1,952 @@
+{
+  "scriptCompleted": true,
+  "name": "CheatStudio",
+  "rawDescription": "Headless MCP-сервер для реверс-инжиниринга и отладки Linux-процессов поверх PINCE (libpince) и libmemscan с Dual-Daemon архитектурой.",
+  "languages": [
+    "python",
+    "c",
+    "shell",
+    "markdown",
+    "toml",
+    "xml"
+  ],
+  "frameworks": [
+    "FastMCP",
+    "libpince",
+    "libmemscan",
+    "Capstone",
+    "Keystone",
+    "GDB"
+  ],
+  "files": [
+    {
+      "path": ".gitignore",
+      "language": "config",
+      "sizeLines": 23,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".python-version",
+      "language": "config",
+      "sizeLines": 1,
+      "fileCategory": "config"
+    },
+    {
+      "path": "AGENTS.md",
+      "language": "markdown",
+      "sizeLines": 52,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "LICENSE",
+      "language": "text",
+      "sizeLines": 674,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "README.md",
+      "language": "markdown",
+      "sizeLines": 190,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "data/org.cheatstudio.engine.policy",
+      "language": "xml",
+      "sizeLines": 22,
+      "fileCategory": "config"
+    },
+    {
+      "path": "docs/pince_functionality_map.md",
+      "language": "markdown",
+      "sizeLines": 222,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "pyproject.toml",
+      "language": "toml",
+      "sizeLines": 46,
+      "fileCategory": "config"
+    },
+    {
+      "path": "scripts/cheatstudio-pkexec",
+      "language": "shell",
+      "sizeLines": 31,
+      "fileCategory": "script"
+    },
+    {
+      "path": "scripts/deploy.sh",
+      "language": "shell",
+      "sizeLines": 35,
+      "fileCategory": "script"
+    },
+    {
+      "path": "skills/cheatstudio/SKILL.md",
+      "language": "markdown",
+      "sizeLines": 177,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "skills/cheatstudio/references/tool-catalog.md",
+      "language": "markdown",
+      "sizeLines": 144,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "skills/cheatstudio/references/workflows.md",
+      "language": "markdown",
+      "sizeLines": 216,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "src/cheatstudio/__init__.py",
+      "language": "python",
+      "sizeLines": 3,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/bridge.py",
+      "language": "python",
+      "sizeLines": 272,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/deploy.py",
+      "language": "python",
+      "sizeLines": 317,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/engine/__init__.py",
+      "language": "python",
+      "sizeLines": 1,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/engine/daemon.py",
+      "language": "python",
+      "sizeLines": 139,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/engine/dispatcher.py",
+      "language": "python",
+      "sizeLines": 60,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/errors.py",
+      "language": "python",
+      "sizeLines": 119,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/fd_shield.py",
+      "language": "python",
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/freeze.py",
+      "language": "python",
+      "sizeLines": 535,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/idle.py",
+      "language": "python",
+      "sizeLines": 108,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/ipc/__init__.py",
+      "language": "python",
+      "sizeLines": 23,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/ipc/client.py",
+      "language": "python",
+      "sizeLines": 162,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/ipc/protocol.py",
+      "language": "python",
+      "sizeLines": 86,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/ipc/server.py",
+      "language": "python",
+      "sizeLines": 188,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/pince_bootstrap.py",
+      "language": "python",
+      "sizeLines": 224,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/pince_locator.py",
+      "language": "python",
+      "sizeLines": 272,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/prompts.py",
+      "language": "python",
+      "sizeLines": 165,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/resources.py",
+      "language": "python",
+      "sizeLines": 130,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/server.py",
+      "language": "python",
+      "sizeLines": 233,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/session.py",
+      "language": "python",
+      "sizeLines": 99,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/settings.py",
+      "language": "python",
+      "sizeLines": 109,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/state.py",
+      "language": "python",
+      "sizeLines": 97,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/table/__init__.py",
+      "language": "python",
+      "sizeLines": 179,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/table/ce_table.py",
+      "language": "python",
+      "sizeLines": 192,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/table/pince_table.py",
+      "language": "python",
+      "sizeLines": 165,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/__init__.py",
+      "language": "python",
+      "sizeLines": 48,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/advanced.py",
+      "language": "python",
+      "sizeLines": 154,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/debug.py",
+      "language": "python",
+      "sizeLines": 518,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/disasm.py",
+      "language": "python",
+      "sizeLines": 234,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/environment.py",
+      "language": "python",
+      "sizeLines": 245,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/freeze.py",
+      "language": "python",
+      "sizeLines": 198,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/inject.py",
+      "language": "python",
+      "sizeLines": 192,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/memory.py",
+      "language": "python",
+      "sizeLines": 935,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/modules.py",
+      "language": "python",
+      "sizeLines": 121,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/patch.py",
+      "language": "python",
+      "sizeLines": 436,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/process.py",
+      "language": "python",
+      "sizeLines": 365,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/scanner.py",
+      "language": "python",
+      "sizeLines": 709,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/server_state.py",
+      "language": "python",
+      "sizeLines": 79,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/table.py",
+      "language": "python",
+      "sizeLines": 250,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/tools/trainer.py",
+      "language": "python",
+      "sizeLines": 122,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/trainer/__init__.py",
+      "language": "python",
+      "sizeLines": 5,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/trainer/baker.py",
+      "language": "python",
+      "sizeLines": 241,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/trainer/template.c",
+      "language": "c",
+      "sizeLines": 540,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/utils/__init__.py",
+      "language": "python",
+      "sizeLines": 1,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/cheatstudio/utils/addrparse.py",
+      "language": "python",
+      "sizeLines": 129,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/fakes.py",
+      "language": "python",
+      "sizeLines": 1100,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/live/target.c",
+      "language": "c",
+      "sizeLines": 33,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/live/test_e2e_matrix.py",
+      "language": "python",
+      "sizeLines": 297,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_addrparse.py",
+      "language": "python",
+      "sizeLines": 95,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_bootstrap.py",
+      "language": "python",
+      "sizeLines": 162,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_bridge.py",
+      "language": "python",
+      "sizeLines": 116,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_ce_parser.py",
+      "language": "python",
+      "sizeLines": 163,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_debug_tools.py",
+      "language": "python",
+      "sizeLines": 333,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_deploy.py",
+      "language": "python",
+      "sizeLines": 95,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_disasm_and_patch_tools.py",
+      "language": "python",
+      "sizeLines": 359,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_environment_tool.py",
+      "language": "python",
+      "sizeLines": 69,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_fd_shield.py",
+      "language": "python",
+      "sizeLines": 47,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_freeze.py",
+      "language": "python",
+      "sizeLines": 457,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_idle_and_compression.py",
+      "language": "python",
+      "sizeLines": 51,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_ipc.py",
+      "language": "python",
+      "sizeLines": 117,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_memory_tools.py",
+      "language": "python",
+      "sizeLines": 441,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_modules_tools.py",
+      "language": "python",
+      "sizeLines": 102,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_pct_parser.py",
+      "language": "python",
+      "sizeLines": 106,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_pince_locator.py",
+      "language": "python",
+      "sizeLines": 227,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_process_tools.py",
+      "language": "python",
+      "sizeLines": 453,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_prompts_and_resources.py",
+      "language": "python",
+      "sizeLines": 227,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_scanner_tools.py",
+      "language": "python",
+      "sizeLines": 409,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_server_state.py",
+      "language": "python",
+      "sizeLines": 83,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_settings.py",
+      "language": "python",
+      "sizeLines": 109,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_state.py",
+      "language": "python",
+      "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_table.py",
+      "language": "python",
+      "sizeLines": 351,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/test_trainer_baker.py",
+      "language": "python",
+      "sizeLines": 224,
+      "fileCategory": "code"
+    }
+  ],
+  "totalFiles": 85,
+  "filteredByIgnore": 0,
+  "estimatedComplexity": "moderate",
+  "importMap": {
+    ".gitignore": [],
+    ".python-version": [],
+    "AGENTS.md": [],
+    "LICENSE": [],
+    "README.md": [],
+    "data/org.cheatstudio.engine.policy": [],
+    "docs/pince_functionality_map.md": [],
+    "pyproject.toml": [],
+    "scripts/cheatstudio-pkexec": [],
+    "scripts/deploy.sh": [],
+    "skills/cheatstudio/SKILL.md": [],
+    "skills/cheatstudio/references/tool-catalog.md": [],
+    "skills/cheatstudio/references/workflows.md": [],
+    "src/cheatstudio/__init__.py": [],
+    "src/cheatstudio/bridge.py": [
+      "src/cheatstudio/ipc/client.py",
+      "src/cheatstudio/ipc/protocol.py"
+    ],
+    "src/cheatstudio/deploy.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/pince_locator.py"
+    ],
+    "src/cheatstudio/engine/__init__.py": [],
+    "src/cheatstudio/engine/daemon.py": [
+      "src/cheatstudio/engine/dispatcher.py",
+      "src/cheatstudio/fd_shield.py",
+      "src/cheatstudio/idle.py",
+      "src/cheatstudio/ipc/protocol.py",
+      "src/cheatstudio/ipc/server.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "src/cheatstudio/engine/dispatcher.py": [
+      "src/cheatstudio/bridge.py",
+      "src/cheatstudio/tools/__init__.py"
+    ],
+    "src/cheatstudio/errors.py": [
+      "src/cheatstudio/state.py"
+    ],
+    "src/cheatstudio/fd_shield.py": [],
+    "src/cheatstudio/freeze.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/idle.py": [
+      "src/cheatstudio/ipc/protocol.py"
+    ],
+    "src/cheatstudio/ipc/__init__.py": [
+      "src/cheatstudio/ipc/protocol.py"
+    ],
+    "src/cheatstudio/ipc/client.py": [
+      "src/cheatstudio/ipc/protocol.py"
+    ],
+    "src/cheatstudio/ipc/protocol.py": [],
+    "src/cheatstudio/ipc/server.py": [
+      "src/cheatstudio/ipc/protocol.py"
+    ],
+    "src/cheatstudio/pince_bootstrap.py": [
+      "src/cheatstudio/pince_locator.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "src/cheatstudio/pince_locator.py": [],
+    "src/cheatstudio/prompts.py": [],
+    "src/cheatstudio/resources.py": [
+      "src/cheatstudio/bridge.py",
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/tools/environment.py",
+      "src/cheatstudio/tools/freeze.py",
+      "src/cheatstudio/tools/server_state.py"
+    ],
+    "src/cheatstudio/server.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/bridge.py",
+      "src/cheatstudio/fd_shield.py",
+      "src/cheatstudio/idle.py",
+      "src/cheatstudio/ipc/protocol.py",
+      "src/cheatstudio/prompts.py",
+      "src/cheatstudio/resources.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/settings.py",
+      "src/cheatstudio/tools/__init__.py"
+    ],
+    "src/cheatstudio/session.py": [
+      "src/cheatstudio/pince_bootstrap.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "src/cheatstudio/settings.py": [
+      "src/cheatstudio/pince_locator.py"
+    ],
+    "src/cheatstudio/state.py": [],
+    "src/cheatstudio/table/__init__.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/table/ce_table.py",
+      "src/cheatstudio/table/pince_table.py"
+    ],
+    "src/cheatstudio/table/ce_table.py": [
+      "src/cheatstudio/errors.py"
+    ],
+    "src/cheatstudio/table/pince_table.py": [
+      "src/cheatstudio/errors.py"
+    ],
+    "src/cheatstudio/tools/__init__.py": [
+      "src/cheatstudio/tools/advanced.py",
+      "src/cheatstudio/tools/debug.py",
+      "src/cheatstudio/tools/disasm.py",
+      "src/cheatstudio/tools/environment.py",
+      "src/cheatstudio/tools/freeze.py",
+      "src/cheatstudio/tools/inject.py",
+      "src/cheatstudio/tools/memory.py",
+      "src/cheatstudio/tools/modules.py",
+      "src/cheatstudio/tools/patch.py",
+      "src/cheatstudio/tools/process.py",
+      "src/cheatstudio/tools/scanner.py",
+      "src/cheatstudio/tools/server_state.py",
+      "src/cheatstudio/tools/table.py",
+      "src/cheatstudio/tools/trainer.py"
+    ],
+    "src/cheatstudio/tools/advanced.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py"
+    ],
+    "src/cheatstudio/tools/debug.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/disasm.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/environment.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/bridge.py",
+      "src/cheatstudio/pince_bootstrap.py",
+      "src/cheatstudio/pince_locator.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "src/cheatstudio/tools/freeze.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/inject.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py"
+    ],
+    "src/cheatstudio/tools/memory.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/modules.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/patch.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/disasm.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/process.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py"
+    ],
+    "src/cheatstudio/tools/scanner.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/server_state.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/tools/scanner.py"
+    ],
+    "src/cheatstudio/tools/table.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/settings.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/table/ce_table.py",
+      "src/cheatstudio/table/pince_table.py",
+      "src/cheatstudio/utils/addrparse.py"
+    ],
+    "src/cheatstudio/tools/trainer.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/settings.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/trainer/__init__.py"
+    ],
+    "src/cheatstudio/trainer/__init__.py": [
+      "src/cheatstudio/trainer/baker.py"
+    ],
+    "src/cheatstudio/trainer/baker.py": [
+      "src/cheatstudio/errors.py"
+    ],
+    "src/cheatstudio/trainer/template.c": [],
+    "src/cheatstudio/utils/__init__.py": [],
+    "src/cheatstudio/utils/addrparse.py": [
+      "src/cheatstudio/errors.py"
+    ],
+    "tests/fakes.py": [],
+    "tests/live/target.c": [],
+    "tests/live/test_e2e_matrix.py": [
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/debug.py",
+      "src/cheatstudio/tools/disasm.py",
+      "src/cheatstudio/tools/environment.py",
+      "src/cheatstudio/tools/freeze.py",
+      "src/cheatstudio/tools/inject.py",
+      "src/cheatstudio/tools/memory.py",
+      "src/cheatstudio/tools/modules.py",
+      "src/cheatstudio/tools/patch.py",
+      "src/cheatstudio/tools/process.py",
+      "src/cheatstudio/tools/scanner.py",
+      "src/cheatstudio/tools/table.py",
+      "src/cheatstudio/tools/trainer.py"
+    ],
+    "tests/test_addrparse.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/utils/addrparse.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_bootstrap.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/pince_bootstrap.py",
+      "src/cheatstudio/pince_locator.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "tests/test_bridge.py": [
+      "src/cheatstudio/bridge.py",
+      "src/cheatstudio/engine/dispatcher.py",
+      "src/cheatstudio/session.py"
+    ],
+    "tests/test_ce_parser.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/table/ce_table.py"
+    ],
+    "tests/test_debug_tools.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/debug.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_deploy.py": [
+      "src/cheatstudio/deploy.py"
+    ],
+    "tests/test_disasm_and_patch_tools.py": [
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/advanced.py",
+      "src/cheatstudio/tools/disasm.py",
+      "src/cheatstudio/tools/inject.py",
+      "src/cheatstudio/tools/patch.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_environment_tool.py": [
+      "src/cheatstudio/pince_bootstrap.py",
+      "src/cheatstudio/server.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/environment.py"
+    ],
+    "tests/test_fd_shield.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/fd_shield.py"
+    ],
+    "tests/test_freeze.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/freeze.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_idle_and_compression.py": [
+      "src/cheatstudio/idle.py"
+    ],
+    "tests/test_ipc.py": [
+      "src/cheatstudio/ipc/client.py",
+      "src/cheatstudio/ipc/protocol.py",
+      "src/cheatstudio/ipc/server.py"
+    ],
+    "tests/test_memory_tools.py": [
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/memory.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_modules_tools.py": [
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/modules.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_pct_parser.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/table/pince_table.py"
+    ],
+    "tests/test_pince_locator.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/pince_locator.py"
+    ],
+    "tests/test_process_tools.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/process.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_prompts_and_resources.py": [
+      "src/cheatstudio/prompts.py",
+      "src/cheatstudio/resources.py",
+      "src/cheatstudio/server.py"
+    ],
+    "tests/test_scanner_tools.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/scanner.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_server_state.py": [
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/scanner.py",
+      "src/cheatstudio/tools/server_state.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_settings.py": [
+      "src/cheatstudio/__init__.py",
+      "src/cheatstudio/settings.py"
+    ],
+    "tests/test_state.py": [
+      "src/cheatstudio/state.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_table.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/state.py",
+      "src/cheatstudio/table/__init__.py",
+      "src/cheatstudio/table/pince_table.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/freeze.py",
+      "src/cheatstudio/tools/process.py",
+      "src/cheatstudio/tools/table.py",
+      "tests/fakes.py"
+    ],
+    "tests/test_trainer_baker.py": [
+      "src/cheatstudio/errors.py",
+      "src/cheatstudio/freeze.py",
+      "src/cheatstudio/session.py",
+      "src/cheatstudio/tools/__init__.py",
+      "src/cheatstudio/tools/trainer.py",
+      "src/cheatstudio/trainer/__init__.py"
+    ]
+  },
+  "stats": {
+    "filesScanned": 85,
+    "byCategory": {
+      "config": 4,
+      "docs": 7,
+      "script": 2,
+      "code": 72
+    },
+    "byLanguage": {
+      "config": 2,
+      "markdown": 6,
+      "text": 1,
+      "xml": 1,
+      "toml": 1,
+      "shell": 2,
+      "python": 70,
+      "c": 2
+    }
+  }
+}

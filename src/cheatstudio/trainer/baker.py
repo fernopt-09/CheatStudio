@@ -140,8 +140,10 @@ def to_c_entries(entries, module_for_address=None) -> tuple[list[dict], list[str
 def render_source(c_entries: list[dict], process_name: str) -> str:
     """Substitute entries and the process name into template.c."""
     if not c_entries:
-        lines = ["    /* empty table baked by mistake: one disabled placeholder keeps C happy */",
-                 '    {"", "", 0, 0, {0}, VAL_INT32, FRZ_DEFAULT, 0.0, 0, \' \'},']
+        lines = [
+            "    /* empty table baked by mistake: one disabled placeholder keeps C happy */",
+            '    {"", "", 0, 0, {0}, VAL_INT32, FRZ_DEFAULT, 0.0, 0, \' \'},',
+        ]
     else:
         lines = []
         for entry in c_entries:
@@ -149,13 +151,13 @@ def render_source(c_entries: list[dict], process_name: str) -> str:
             lines.append(
                 f'    {{"{entry["description"]}", "{entry["module_name"]}", '
                 f"0x{entry['base_offset']:x}, {len(entry['offsets'])}, {{{offsets}}}, "
-                f'{entry["c_type"]}, {entry["c_frz"]}, {entry["target_value"]!r}, '
-                f'{entry["enabled"]}, \'{entry["hotkey"]}\'}},'
+                f"{entry['c_type']}, {entry['c_frz']}, {entry['target_value']!r}, "
+                f"{entry['enabled']}, '{entry['hotkey']}'}},"
             )
     template = _TEMPLATE_PATH.read_text(encoding="utf-8")
-    return template.replace(
-        "@@ENTRIES@@", "\n".join(lines)
-    ).replace("@@PROCESS_NAME@@", f'"{_c_string(process_name)}"')
+    return template.replace("@@ENTRIES@@", "\n".join(lines)).replace(
+        "@@PROCESS_NAME@@", f'"{_c_string(process_name)}"'
+    )
 
 
 def bake_trainer(

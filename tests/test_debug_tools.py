@@ -184,8 +184,17 @@ def test_list_breakpoints(debug_env):
     kinds = sorted(bp["type"] for bp in listing["breakpoints"])
     assert kinds == ["breakpoint", "hw breakpoint"]
     bp = listing["breakpoints"][0]
-    assert {"id", "type", "hardware", "enabled", "address", "size", "on_hit",
-            "hit_count", "condition"} <= set(bp)
+    assert {
+        "id",
+        "type",
+        "hardware",
+        "enabled",
+        "address",
+        "size",
+        "on_hit",
+        "hit_count",
+        "condition",
+    } <= set(bp)
 
 
 def test_modify_breakpoint_actions(debug_env):
@@ -235,9 +244,7 @@ def _seed_hits(pince):
 
 def test_find_what_accesses_stopped_target_round_trip(debug_env):
     _seed_hits(debug_env)
-    result = _find_what_accesses(
-        debug_env, addr="&counter", mode="write", duration=0.2, length=4
-    )
+    result = _find_what_accesses(debug_env, addr="&counter", mode="write", duration=0.2, length=4)
     assert result["success"] is True
     assert result["address"] == hex(0x402030)
     assert result["hit_count"] == 18

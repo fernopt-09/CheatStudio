@@ -48,9 +48,7 @@ def test_not_found_returns_none_with_trace(isolated_system):
 
 def test_env_override_appimage(isolated_system):
     appimage = make_appimage(isolated_system / "opt" / "PINCE-x86_64.AppImage")
-    install, trace = find_pince(
-        env={ENV_OVERRIDE_VAR: str(appimage)}, home=isolated_system
-    )
+    install, trace = find_pince(env={ENV_OVERRIDE_VAR: str(appimage)}, home=isolated_system)
     assert install is not None and install.kind == "appimage"
     assert install.path == appimage
     assert install.source == "env"
@@ -215,9 +213,7 @@ def test_resolve_home_honors_pkexec_uid(monkeypatch, tmp_path):
 
 
 def test_resolve_home_falls_back_to_home_env(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        locator, "_getpwnam", lambda name: (_ for _ in ()).throw(KeyError(name))
-    )
+    monkeypatch.setattr(locator, "_getpwnam", lambda name: (_ for _ in ()).throw(KeyError(name)))
     assert resolve_home({"SUDO_USER": "ghost", "HOME": str(tmp_path)}) == tmp_path
     assert resolve_home({}) == Path.home()
 

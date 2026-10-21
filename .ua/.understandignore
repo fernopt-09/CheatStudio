@@ -1,0 +1,8 @@
+# Understand-Anything ignore patterns
+__pycache__/
+*.pyc
+.venv/
+uv.lock
+tests/live/target
+.ua/
+.understand-anything/

@@ -25,6 +25,7 @@ from cheatstudio.freeze import (
     read_current_value,
 )
 from cheatstudio.session import ENGINE_LOCK, SESSION
+from cheatstudio.settings import fix_ownership
 from cheatstudio.state import STATE, TargetState
 from cheatstudio.table import TABLE_MANAGER, ce_table, pince_table
 from cheatstudio.utils.addrparse import resolve_address
@@ -78,6 +79,9 @@ def _table_save(pince, path: str) -> dict:
     entries = FREEZE_MANAGER.entries()
     process_name = _target_name(pince)
     saved = TABLE_MANAGER.save(entries, str(path), process_name)
+    settings = SESSION.settings
+    if settings.is_root and settings.sudo_user:
+        fix_ownership(Path(saved["path"]), settings.sudo_user)
     return {
         "success": True,
         "path": saved["path"],
@@ -202,8 +206,10 @@ def _materialize_entry(
             resolved = resolve_address(raw["address_expr"], pince)
             address = resolved.address
         except CheatStudioError as exc:
-            warnings.append(f"{description!r}: address {raw['address_expr']!r} did not "
-                            f"resolve now ({exc}); using the stored one")
+            warnings.append(
+                f"{description!r}: address {raw['address_expr']!r} did not "
+                f"resolve now ({exc}); using the stored one"
+            )
     if address is None:
         address = 0
         warnings.append(f"{description!r}: no address available, entry disabled")

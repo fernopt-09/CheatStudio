@@ -50,9 +50,7 @@ def register(mcp) -> None:
             return _assemble(SESSION.get_pince(), instructions=instructions, addr=addr)
 
     @mcp.tool
-    def search_instructions(
-        pattern: str, max_results: int = 50, module: str | None = None
-    ) -> dict:
+    def search_instructions(pattern: str, max_results: int = 50, module: str | None = None) -> dict:
         """Linear-sweep executable regions for instructions matching a regex.
 
         Matches against "mnemonic operands" (e.g. 'call.*counter', '^ret',
@@ -214,8 +212,12 @@ def _search_instructions(pince, pattern, max_results=50, module=None) -> dict:
             text = f"{mnemonic} {op_str}".strip()
             if matcher.search(text):
                 matches.append(
-                    {"address": hex(address), "mnemonic": mnemonic, "op_str": op_str,
-                     "instruction": text}
+                    {
+                        "address": hex(address),
+                        "mnemonic": mnemonic,
+                        "op_str": op_str,
+                        "instruction": text,
+                    }
                 )
                 if len(matches) >= max_results:
                     break

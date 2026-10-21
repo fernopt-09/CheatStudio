@@ -35,10 +35,14 @@ CE_TYPE_MAP = {
     "Array of byte": "bytes",
 }
 CE_TYPE_MAP_REVERSE = {
+    "int8": "Byte",
     "uint8": "Byte",
     "int16": "2 Bytes",
+    "uint16": "2 Bytes",
     "int32": "4 Bytes",
+    "uint32": "4 Bytes",
     "int64": "8 Bytes",
+    "uint64": "8 Bytes",
     "float": "Float",
     "double": "Double",
     "string": "String",

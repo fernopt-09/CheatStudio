@@ -17,6 +17,8 @@ dependencies = [
 
 [project.scripts]
 cheatstudio = "cheatstudio.server:main"
+cheatstudio-engine = "cheatstudio.engine.daemon:main"
+cheatstudio-deploy = "cheatstudio.deploy:main"
 
 [build-system]
 requires = ["hatchling"]

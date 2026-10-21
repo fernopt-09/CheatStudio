@@ -116,11 +116,16 @@ def register(mcp) -> None:
         disassembly context, then removes the watchpoints and restores the
         previous target state (running stays running, stopped stays stopped).
         The killer feature for locating game logic around a value.
+
+        PRIMARY USE: discovering entity/player/squad base pointers and struct
+        offsets. Attach this to ANY known field (currency, health, ammo, stat);
+        the registers in the hits (rax, rbx, rcx, rdi, rsi...) will hold the base
+        pointer of the owning object, and instruction offsets (e.g. [rbx+0x48])
+        reveal the layout of the entire structure.
         """
-        with ENGINE_LOCK:
-            return _find_what_accesses(
-                SESSION.get_pince(), addr=addr, mode=mode, duration=duration, length=length
-            )
+        return _find_what_accesses(
+            SESSION.get_pince(), addr=addr, mode=mode, duration=duration, length=length
+        )
 
 
 def _serialize_register_value(value):
@@ -236,9 +241,7 @@ def _add_breakpoint(pince, expr, type="hardware") -> dict:
     breakpoint_type = _enum_member(pince, "BREAKPOINT_TYPE", type_key)
     expression = str(expr).strip()
     if not expression:
-        raise CheatStudioError(
-            "expr is empty", "pass a gdb expression, symbol or hex address"
-        )
+        raise CheatStudioError("expr is empty", "pass a gdb expression, symbol or hex address")
 
     # libpince's add_breakpoint is NOT temporary-interruption decorated (the
     # GUI only calls it from a stopped context); wrap it so a RUNNING target
@@ -261,8 +264,7 @@ def _add_breakpoint(pince, expr, type="hardware") -> dict:
         "type": actual_type,
         "requested_type": type_key.lower(),
         "enabled": facts.get("enabled", True),
-        "message": "the target stops at the breakpoint (BREAK); "
-        "list_breakpoints shows hit counts",
+        "message": "the target stops at the breakpoint (BREAK); list_breakpoints shows hit counts",
     }
 
 
@@ -377,56 +379,65 @@ def _delete_breakpoint(pince, id) -> dict:
 @safe_tool
 def _find_what_accesses(pince, addr, mode="write", duration=3.0, length=4) -> dict:
     debugcore = pince.debugcore
-    snapshot = STATE.snapshot(debugcore)
-    require_attached(snapshot)
-    if snapshot.state is TargetState.DRIVING:
-        raise CheatStudioError(
-            "libpince is driving the target (trace or injection in progress)",
-            "wait for the ongoing operation to finish",
+    with ENGINE_LOCK:
+        snapshot = STATE.snapshot(debugcore)
+        require_attached(snapshot)
+        if snapshot.state is TargetState.DRIVING:
+            raise CheatStudioError(
+                "libpince is driving the target (trace or injection in progress)",
+                "wait for the ongoing operation to finish",
+            )
+        _, mode_key = _resolve_enum_map(
+            _WATCHPOINT_MODE_MAP, mode, "watchpoint mode", "write, read, both (access)"
         )
-    _, mode_key = _resolve_enum_map(
-        _WATCHPOINT_MODE_MAP, mode, "watchpoint mode", "write, read, both (access)"
-    )
-    watchpoint_type = _enum_member(pince, "WATCHPOINT_TYPE", mode_key)
-    _validate_watch_length(length)
-    if not isinstance(duration, (int, float)) or isinstance(duration, bool):
-        raise CheatStudioError(f"duration must be a number, got {duration!r}")
-    duration = float(duration)
-    if not _MIN_DURATION <= duration <= _MAX_DURATION:
-        raise CheatStudioError(
-            f"duration must be within {_MIN_DURATION}..{_MAX_DURATION} seconds, got {duration}",
-            "long windows stall the tool; run several shorter passes instead",
-        )
+        watchpoint_type = _enum_member(pince, "WATCHPOINT_TYPE", mode_key)
+        _validate_watch_length(length)
+        if not isinstance(duration, (int, float)) or isinstance(duration, bool):
+            raise CheatStudioError(f"duration must be a number, got {duration!r}")
+        duration = float(duration)
+        if not _MIN_DURATION <= duration <= _MAX_DURATION:
+            raise CheatStudioError(
+                f"duration must be within {_MIN_DURATION}..{_MAX_DURATION} seconds, got {duration}",
+                "long windows stall the tool; run several shorter passes instead",
+            )
 
-    resolved = resolve_address(addr, pince)
-    watchpoints = debugcore.track_watchpoint(hex(resolved.address), length, watchpoint_type)
-    if not watchpoints:
-        raise CheatStudioError(
-            f"could not set the tracking watchpoint at {hex(resolved.address)}",
-            "all four hardware debug slots may be busy — free some with "
-            "list_breakpoints/delete_breakpoint",
-        )
+        resolved = resolve_address(addr, pince)
+        watchpoints = debugcore.track_watchpoint(hex(resolved.address), length, watchpoint_type)
+        if not watchpoints:
+            raise CheatStudioError(
+                f"could not set the tracking watchpoint at {hex(resolved.address)}",
+                "all four hardware debug slots may be busy — free some with "
+                "list_breakpoints/delete_breakpoint",
+            )
 
-    was_stopped = snapshot.state is TargetState.STOPPED
-    try:
+        was_stopped = snapshot.state is TargetState.STOPPED
+        debugcore.driving_inferior = True
         if was_stopped:
             debugcore.continue_inferior()  # the target must run to hit anything
+
+    try:
         time.sleep(duration)
-        debugcore.interrupt_inferior(_STOP_REASON_PAUSE)  # safe teardown state
-        info = debugcore.get_track_watchpoint_info(list(watchpoints))
     finally:
-        deleted = []
-        for number in watchpoints:
+        with ENGINE_LOCK:
+            debugcore.driving_inferior = False
             try:
-                if debugcore.delete_breakpoint(int(number)):
-                    deleted.append(int(number))
-            except Exception:  # noqa: BLE001 — teardown is best-effort
-                log.warning("failed to delete tracking watchpoint %s", number, exc_info=True)
-        if not was_stopped:
-            try:
-                debugcore.continue_inferior()  # restore the running target
+                debugcore.interrupt_inferior(_STOP_REASON_PAUSE)  # safe teardown state
+                info = debugcore.get_track_watchpoint_info(list(watchpoints))
             except Exception:  # noqa: BLE001
-                log.warning("failed to resume the target after tracking", exc_info=True)
+                info = {}
+                log.warning("failed to collect track watchpoint info", exc_info=True)
+            deleted = []
+            for number in watchpoints:
+                try:
+                    if debugcore.delete_breakpoint(int(number)):
+                        deleted.append(int(number))
+                except Exception:  # noqa: BLE001 — teardown is best-effort
+                    log.warning("failed to delete tracking watchpoint %s", number, exc_info=True)
+            if not was_stopped:
+                try:
+                    debugcore.continue_inferior()  # restore the running target
+                except Exception:  # noqa: BLE001
+                    log.warning("failed to resume the target after tracking", exc_info=True)
 
     hits = _serialize_track_info(info)
     response = {

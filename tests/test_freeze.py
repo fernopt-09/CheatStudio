@@ -37,8 +37,12 @@ class FakeMem:
         self.mem = bytearray(size)
         self.writes: list[tuple[int, bytes]] = []
         self.fail_reads_from: int | None = None  # reads at/after this address fail
+        self.fail_writes_from: int | None = None  # writes at/after this address fail
+        self.closed = False
 
     def read(self, address: int, size: int) -> bytes:
+        if self.closed:
+            raise OSError(5, "Input/output error: closed")
         if self.fail_reads_from is not None and address >= self.fail_reads_from:
             return b""
         if address + size > len(self.mem):
@@ -46,13 +50,17 @@ class FakeMem:
         return bytes(self.mem[address : address + size])
 
     def write(self, address: int, data: bytes) -> None:
+        if self.closed:
+            raise OSError(5, "Input/output error: closed")
+        if self.fail_writes_from is not None and address >= self.fail_writes_from:
+            raise OSError(5, "Input/output error: simulated write failure")
         if address + len(data) > len(self.mem):
             raise OSError("write past the end")
         self.mem[address : address + len(data)] = data
         self.writes.append((address, bytes(data)))
 
     def close(self) -> None:
-        pass
+        self.closed = True
 
     def poke(self, address: int, fmt: str, value) -> None:
         self.mem[address : address + struct.calcsize(fmt)] = struct.pack(fmt, value)
@@ -200,9 +208,7 @@ def test_tick_default_freeze(manager):
 def test_tick_writes_through_pointer_chain(manager):
     mgr, mem = manager
     mgr.set_target(1234)
-    mgr.add(
-        FreezeEntry("deep", "base", _BASE, "int32", 5, offsets=[0x10, 0x20])
-    )
+    mgr.add(FreezeEntry("deep", "base", _BASE, "int32", 5, offsets=[0x10, 0x20]))
     # base -> [0x1000]=0x2000; +0x10 -> [0x2010]=0x3000; +0x20 -> value at 0x3020
     mem.poke(0x1000, "<Q", 0x2000)
     mem.poke(0x2010, "<Q", 0x3000)
@@ -278,6 +284,23 @@ def test_tick_survives_memory_errors(manager):
     mem.writes.clear()
     mgr.tick()  # next tick recovers
     assert mgr.get("rec_1").last_error is None
+
+
+def test_tick_entry_write_error_does_not_break_subsequent_entries(manager):
+    mgr, mem = manager
+    mgr.set_target(1234)
+    # Entry 1 fails write at 0x9000
+    mgr.add(FreezeEntry("bad", "0x9000", 0x9000, "int32", 1))
+    # Entry 2 should succeed at 0x1000
+    mgr.add(FreezeEntry("good", "0x1000", 0x1000, "int32", 999))
+    mem.fail_writes_from = 0x8000
+
+    mgr.tick()
+
+    assert mgr.get("rec_1").last_error is not None
+    assert mgr.get("rec_2").last_error is None
+    assert mem.peek(0x1000, "<i") == 999
+    assert not mem.closed
 
 
 def test_worker_applies_until_stopped(manager):
@@ -363,6 +386,22 @@ def test_freeze_add_resolves_and_starts(tool_env):
     assert mgr._pid == 100  # noqa: SLF001 — target wired to the attached pid
 
 
+def test_freeze_add_with_offsets(tool_env):
+    pince, mgr, _mem = tool_env
+    result = _freeze_add(
+        pince,
+        addr="0x1000",
+        type="int32",
+        value=42,
+        offsets=[0x10, 0x20],
+        description="Pointer Chain",
+    )
+    assert result["success"] is True
+    assert result["offsets"] == [16, 32]
+    entry = mgr.get(result["id"])
+    assert entry.offsets == [0x10, 0x20]
+
+
 def test_freeze_add_without_target_is_rejected(tool_env):
     pince, mgr, _mem = tool_env
     pince.debugcore.currentpid = -1
@@ -378,8 +417,9 @@ def test_freeze_add_validates_type_and_freeze_type(tool_env):
     assert result["success"] is False and "supported types" in result["corrective_action"]
     result = _freeze_add(pince, addr="0x1000", type="int32", value=1, freeze_type="sometimes")
     assert result["success"] is False and "supported freeze types" in result["corrective_action"]
-    result = _freeze_add(pince, addr="0x1000", type="string", value="x",
-                         freeze_type="allow_increase")
+    result = _freeze_add(
+        pince, addr="0x1000", type="string", value="x", freeze_type="allow_increase"
+    )
     assert result["success"] is False and "numeric" in result["error"]
 
 

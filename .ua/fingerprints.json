@@ -1,0 +1,431 @@
+{
+  "version": "1.0.0",
+  "gitCommitHash": "c3ad183ebf514459df7aa1f8056de0f63a8ed6f2",
+  "files": {
+    ".gitignore": {
+      "contentHash": "3571cebc7878dba1e95b8f575c72014d0d877a95e7f888daf27de11115b6e522",
+      "sizeLines": 23,
+      "language": "config"
+    },
+    ".python-version": {
+      "contentHash": "a876e0b10411037a012498b9fe18d9bc1df32ed8b722a13564dc944ddcfd9135",
+      "sizeLines": 1,
+      "language": "config"
+    },
+    "AGENTS.md": {
+      "contentHash": "f3296160845c8fd95dff8ec647a4061339b882106fabdafbfbd3f6a09386bc03",
+      "sizeLines": 52,
+      "language": "markdown"
+    },
+    "LICENSE": {
+      "contentHash": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "sizeLines": 674,
+      "language": "text"
+    },
+    "README.md": {
+      "contentHash": "2e4494e1a46481b7e0dc5defb75e36e4c9e2e25337d7241d407666b2134d0b7b",
+      "sizeLines": 190,
+      "language": "markdown"
+    },
+    "data/org.cheatstudio.engine.policy": {
+      "contentHash": "1f6b899a93275bcd072e8987e4a859b368331b5de26b6989667f68632006b516",
+      "sizeLines": 22,
+      "language": "xml"
+    },
+    "docs/pince_functionality_map.md": {
+      "contentHash": "0da6740987dd3734d33dda6faac1cda4eb14cd3fa6097cc73a234b6ca2b0f8c6",
+      "sizeLines": 222,
+      "language": "markdown"
+    },
+    "pyproject.toml": {
+      "contentHash": "330291a688386943dcb42f7ca00703dbadcc9dee2b31a3f18dbd7c96a8d26ab6",
+      "sizeLines": 46,
+      "language": "toml"
+    },
+    "scripts/cheatstudio-pkexec": {
+      "contentHash": "991c1aec407c83abc7ba2c377cc00a4a42df20cd31e6cd025856db87790e546c",
+      "sizeLines": 31,
+      "language": "shell"
+    },
+    "scripts/deploy.sh": {
+      "contentHash": "09d6a73a4c0c8108a5fde06b21a7b72f708ab552df8dd07755f070003af70542",
+      "sizeLines": 35,
+      "language": "shell"
+    },
+    "skills/cheatstudio/SKILL.md": {
+      "contentHash": "495283c55ab5856b6e52fd57a410504962f5e46e868a08b6be568e6ce213d6e8",
+      "sizeLines": 177,
+      "language": "markdown"
+    },
+    "skills/cheatstudio/references/tool-catalog.md": {
+      "contentHash": "025ff5e6bf6ac6087ebc3691ab586e9bf20a48559c61b2b06545f403d71a223e",
+      "sizeLines": 144,
+      "language": "markdown"
+    },
+    "skills/cheatstudio/references/workflows.md": {
+      "contentHash": "5b7e33d2c565311a4f109445a5a0e6f3825dde017029a7d30115b5db43ddd9d5",
+      "sizeLines": 216,
+      "language": "markdown"
+    },
+    "src/cheatstudio/__init__.py": {
+      "contentHash": "e31be7186d6fb03ecc789274ec1903f4a3d63c6a1839b8247d2d7b7078d39a1c",
+      "sizeLines": 3,
+      "language": "python"
+    },
+    "src/cheatstudio/bridge.py": {
+      "contentHash": "7bfab8b349569e5ee11d0bd21c544ec361f11e48a7aab8769d4a85ae829440ea",
+      "sizeLines": 272,
+      "language": "python"
+    },
+    "src/cheatstudio/deploy.py": {
+      "contentHash": "e1ee2ce3c0ba750603977ef5eca9615ace26533cd66bb59c276ededbbe7280f5",
+      "sizeLines": 317,
+      "language": "python"
+    },
+    "src/cheatstudio/engine/__init__.py": {
+      "contentHash": "68e4d7263d749a45e55ecf1438a80ad2701c5bfdaea624acc7a180bd78fceeda",
+      "sizeLines": 1,
+      "language": "python"
+    },
+    "src/cheatstudio/engine/daemon.py": {
+      "contentHash": "c01935371c9e6e9828c8fc74b8da631066d4d17907bbd4952b7401f1e6e5f8d0",
+      "sizeLines": 139,
+      "language": "python"
+    },
+    "src/cheatstudio/engine/dispatcher.py": {
+      "contentHash": "b6edc67f910bb8cc80f1f7f3670f752cc4306288b112ff5949c97d2c7a5c59c2",
+      "sizeLines": 60,
+      "language": "python"
+    },
+    "src/cheatstudio/errors.py": {
+      "contentHash": "067d2056aa68237f9196f6143b92ba9388df16817aa5843b438f57bd6b69e6ce",
+      "sizeLines": 119,
+      "language": "python"
+    },
+    "src/cheatstudio/fd_shield.py": {
+      "contentHash": "3f857c93289bfd132814676f6f8f110f9069bfaa999f89117a4d7a4c6e6cc7aa",
+      "sizeLines": 44,
+      "language": "python"
+    },
+    "src/cheatstudio/freeze.py": {
+      "contentHash": "1f6bc916f72f8f72a1678df5122c3fa336bdf638a1029c69fb34ca6254c4788a",
+      "sizeLines": 535,
+      "language": "python"
+    },
+    "src/cheatstudio/idle.py": {
+      "contentHash": "5a3f78d5f10e15448a0cd3e7a5c3ab67538f005ec7601d43456f762072e45038",
+      "sizeLines": 108,
+      "language": "python"
+    },
+    "src/cheatstudio/ipc/__init__.py": {
+      "contentHash": "49632047a16579253a1dfd4747d263b15ac8e85e6f1e397cdc1c77b1d3fa6ce9",
+      "sizeLines": 23,
+      "language": "python"
+    },
+    "src/cheatstudio/ipc/client.py": {
+      "contentHash": "6f534e07873d32e5abb2892d627e09b18bc76dc00b1369a0bb85f055254a13a1",
+      "sizeLines": 162,
+      "language": "python"
+    },
+    "src/cheatstudio/ipc/protocol.py": {
+      "contentHash": "1add3a2791f3e9406d560087c4fa833871de958b73ae2e934468be241f1ad237",
+      "sizeLines": 86,
+      "language": "python"
+    },
+    "src/cheatstudio/ipc/server.py": {
+      "contentHash": "bbf9d717e418d170b93883f7472eb1aaeb88a93732aea8110f06ed026c38b448",
+      "sizeLines": 188,
+      "language": "python"
+    },
+    "src/cheatstudio/pince_bootstrap.py": {
+      "contentHash": "e9c7869de9e6fe9a44cb4eb6c56cbcb9b757c0627d90becec088a82997181c01",
+      "sizeLines": 224,
+      "language": "python"
+    },
+    "src/cheatstudio/pince_locator.py": {
+      "contentHash": "f844a693d295026ccc08549d484d22667ae57ec6c32e64e00f8b31d4132a5ed6",
+      "sizeLines": 272,
+      "language": "python"
+    },
+    "src/cheatstudio/prompts.py": {
+      "contentHash": "295f97d1ecfd64ef3d6c24450d2301d8bd502c2b91834fe6c2e660c3a6ba08bf",
+      "sizeLines": 165,
+      "language": "python"
+    },
+    "src/cheatstudio/resources.py": {
+      "contentHash": "0f90c0bf476384e212e2250b10e55f12a8a01ee39be5dd52706ba552a8d525dc",
+      "sizeLines": 130,
+      "language": "python"
+    },
+    "src/cheatstudio/server.py": {
+      "contentHash": "fc91b260312e3474f8c582433f5a2b3d37e7f735a9c4a07f7ad6644720b013cd",
+      "sizeLines": 233,
+      "language": "python"
+    },
+    "src/cheatstudio/session.py": {
+      "contentHash": "2ada080e5ed290f1f02bf6ed050667f3b80c9f48527f461cfbb4329f669f7500",
+      "sizeLines": 99,
+      "language": "python"
+    },
+    "src/cheatstudio/settings.py": {
+      "contentHash": "ba21af31894a34ec5cbe4ec711f614e4c289316e6af29279a5515998f1b28dc9",
+      "sizeLines": 109,
+      "language": "python"
+    },
+    "src/cheatstudio/state.py": {
+      "contentHash": "f04cb371a12a473773413b998b4753cb18c220d0b53fd7d37bec87bee421e409",
+      "sizeLines": 97,
+      "language": "python"
+    },
+    "src/cheatstudio/table/__init__.py": {
+      "contentHash": "188551a84e818cd5b27f87a13649827ce003adf9f3d0a97e3e10757941ed8630",
+      "sizeLines": 179,
+      "language": "python"
+    },
+    "src/cheatstudio/table/ce_table.py": {
+      "contentHash": "0d4516d9bece6310ecc9033c08076b04c0c272d34bf7f965ad629b80dd113e05",
+      "sizeLines": 192,
+      "language": "python"
+    },
+    "src/cheatstudio/table/pince_table.py": {
+      "contentHash": "4ef4e382f5858affb4e860afb279f9adaed784514accd8e57d7e9e135898b1e8",
+      "sizeLines": 165,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/__init__.py": {
+      "contentHash": "ebecc8cf1513d209fcc93075a66ff99d559af8f431b5825a4e28c84755288caf",
+      "sizeLines": 48,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/advanced.py": {
+      "contentHash": "c5340afd5227a1fcb531dd06a0d8a16f12bc22eb432f3a77e79cceec34137395",
+      "sizeLines": 154,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/debug.py": {
+      "contentHash": "8da8bf6d78e1a4e8432213102537d46b8ad53008bf1d4760e56dae2336fd6dd9",
+      "sizeLines": 518,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/disasm.py": {
+      "contentHash": "3c6d4cbd57de3c25e4cdca84f519a1e97a373b0e51b469fdb56b4f69894e99ca",
+      "sizeLines": 234,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/environment.py": {
+      "contentHash": "f0c577a3a291af5e80bc5ad2312b07fd21d6893de3ae4d64ed2e818c0e75c7dc",
+      "sizeLines": 245,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/freeze.py": {
+      "contentHash": "639ea70ce4aca4e43fdb78a61665426233eed8dabed2aef88b17d9e1f67fd950",
+      "sizeLines": 198,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/inject.py": {
+      "contentHash": "4373682f198b7809d9ce480148d7baf30e0715480e28d90dc0dfd333e3e087c9",
+      "sizeLines": 192,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/memory.py": {
+      "contentHash": "90f2751afccc03068b682c8cdde71c0b13a18f1e13daf14e171d07a49edfcb16",
+      "sizeLines": 935,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/modules.py": {
+      "contentHash": "08ce157a5cf3f540b237a87992f4e4165844449518a6ff624a9251081f2f3561",
+      "sizeLines": 121,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/patch.py": {
+      "contentHash": "d1275277128b2e55a74d9721543a0b86e075847740f189d2c178693f2b22182a",
+      "sizeLines": 436,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/process.py": {
+      "contentHash": "5c7299c4eaaf124e4d16ef85a846d41ea8182d70a841e8d868c34a19dc2b64dd",
+      "sizeLines": 365,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/scanner.py": {
+      "contentHash": "cc89adad9a012262d9dc6a19d7f5f0196602ebeae7da0b8101d58267800faeda",
+      "sizeLines": 709,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/server_state.py": {
+      "contentHash": "5a80b48e5291dbed30af52205bf3cf6a18066c19dd46e81cff96e2308bbc30b0",
+      "sizeLines": 79,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/table.py": {
+      "contentHash": "7e770ba3e6def8ff7f5b8e443be8849df7ec925fdae80ee6a0fac2ab1efcf947",
+      "sizeLines": 250,
+      "language": "python"
+    },
+    "src/cheatstudio/tools/trainer.py": {
+      "contentHash": "8d524378ae26fef6214fe3e8602833c27ff36360afb1412b3c709ff11a309013",
+      "sizeLines": 122,
+      "language": "python"
+    },
+    "src/cheatstudio/trainer/__init__.py": {
+      "contentHash": "f99e41e141c8329b58b5baca2e6b93c8bb660eda73108a03ed39054d4103c029",
+      "sizeLines": 5,
+      "language": "python"
+    },
+    "src/cheatstudio/trainer/baker.py": {
+      "contentHash": "e77e34c6d8aedbb6d147e41e2e108e39466a9e4e7fed5d66f4b71ae869d39974",
+      "sizeLines": 241,
+      "language": "python"
+    },
+    "src/cheatstudio/trainer/template.c": {
+      "contentHash": "acbfca73619d7bb1bddb1e8dca18efbf1573bc9e8b51f976bf240d3b3965f3e8",
+      "sizeLines": 540,
+      "language": "c"
+    },
+    "src/cheatstudio/utils/__init__.py": {
+      "contentHash": "b1734e7faaadeede21c51d047aa15e655f7773f4d8faa498cce0fa5cb563b261",
+      "sizeLines": 1,
+      "language": "python"
+    },
+    "src/cheatstudio/utils/addrparse.py": {
+      "contentHash": "6d9f33fcbe49febd05cff91d8ca870ea63d969e193a32cf0fc6ec2c704ef0b1c",
+      "sizeLines": 129,
+      "language": "python"
+    },
+    "tests/fakes.py": {
+      "contentHash": "862be05e3f3fefd75c285f7ea42f9cfa182b0cdbb87fd8082a91dc188b6a5af7",
+      "sizeLines": 1100,
+      "language": "python"
+    },
+    "tests/live/target.c": {
+      "contentHash": "f37b23b964c520a76d1f20d7b4ddc0c9ae3a7f48d145357d365011a380fa0236",
+      "sizeLines": 33,
+      "language": "c"
+    },
+    "tests/live/test_e2e_matrix.py": {
+      "contentHash": "7666c0bc91df501a116fc42223acf4ebe796986c83cbaaedaafcbaeeb8ca5d28",
+      "sizeLines": 297,
+      "language": "python"
+    },
+    "tests/test_addrparse.py": {
+      "contentHash": "7b26dbe08c1d5ca950a70a0e134b5baafaa62e70000f380a11b59fc8e4f0e17e",
+      "sizeLines": 95,
+      "language": "python"
+    },
+    "tests/test_bootstrap.py": {
+      "contentHash": "a3c34f849b0317cc42d3e6cac6dc8d47baca47973b1da9b443d3518b52670a37",
+      "sizeLines": 162,
+      "language": "python"
+    },
+    "tests/test_bridge.py": {
+      "contentHash": "4f32f57058a61573b75b16f1cacaf61a6088de3926965f29b85843abcfc9df96",
+      "sizeLines": 116,
+      "language": "python"
+    },
+    "tests/test_ce_parser.py": {
+      "contentHash": "ad74b9c913a2c9695d1058c84ccf02dec6980ac8fff36208daebcda30f6c7212",
+      "sizeLines": 163,
+      "language": "python"
+    },
+    "tests/test_debug_tools.py": {
+      "contentHash": "ffe6543160ec1d3e64f79321d11fa0f857288eba775ad8b6131c22794c387039",
+      "sizeLines": 333,
+      "language": "python"
+    },
+    "tests/test_deploy.py": {
+      "contentHash": "596393fa5d24349a06611c9f3304c3144d1cc7e1200999378d5f63e259f717fa",
+      "sizeLines": 95,
+      "language": "python"
+    },
+    "tests/test_disasm_and_patch_tools.py": {
+      "contentHash": "bf1b42b2db56a3e205630f1edbe66e751e56978dac18afebb6a230bf9743eca7",
+      "sizeLines": 359,
+      "language": "python"
+    },
+    "tests/test_environment_tool.py": {
+      "contentHash": "e76f593a30e53bcc688a9b84c608c53224dbad4833fc52f3a228a28de2624c84",
+      "sizeLines": 69,
+      "language": "python"
+    },
+    "tests/test_fd_shield.py": {
+      "contentHash": "082dca3f2b7058b85962dfc4593e96ac9d9285a7f78b42bc157847ee23dbbf68",
+      "sizeLines": 47,
+      "language": "python"
+    },
+    "tests/test_freeze.py": {
+      "contentHash": "2fbf3aa62f79157b457b0e15cc42e01a6a3e079bd07cb34b4a24125bc28d6495",
+      "sizeLines": 457,
+      "language": "python"
+    },
+    "tests/test_idle_and_compression.py": {
+      "contentHash": "4a3efb84afc9eb76c06c1665107190e3f397fea9e200eae7f2b02b7ec7e0176d",
+      "sizeLines": 51,
+      "language": "python"
+    },
+    "tests/test_ipc.py": {
+      "contentHash": "557d6e447e7c97070239507e9fb4ce76696c6aecd5d379aa8a3996f479afb9fa",
+      "sizeLines": 117,
+      "language": "python"
+    },
+    "tests/test_memory_tools.py": {
+      "contentHash": "ddfefcbd15104012967f3433271fb9715cc3e97b401993d962e45be75f448587",
+      "sizeLines": 441,
+      "language": "python"
+    },
+    "tests/test_modules_tools.py": {
+      "contentHash": "d83794e85a85dec006fcd34b97775ba6d2352866b7f00420c0353ce6c475ef91",
+      "sizeLines": 102,
+      "language": "python"
+    },
+    "tests/test_pct_parser.py": {
+      "contentHash": "64a1df645c872aa6c12bd1f6239465eb2e4f0329bbe0d44e7281bd2149ab2015",
+      "sizeLines": 106,
+      "language": "python"
+    },
+    "tests/test_pince_locator.py": {
+      "contentHash": "fd53b5f9011f8e254dd94a3e59ce8569ee69837541727d5caeacb3afbaae7780",
+      "sizeLines": 227,
+      "language": "python"
+    },
+    "tests/test_process_tools.py": {
+      "contentHash": "17702f32bf9abd92d1c26d8a808116b5c4c5ed5d4c467457e8aeb847eba51ba6",
+      "sizeLines": 453,
+      "language": "python"
+    },
+    "tests/test_prompts_and_resources.py": {
+      "contentHash": "88123454e46a823809be378390fe957ecd0a180a831066c6433cae40c87fd168",
+      "sizeLines": 227,
+      "language": "python"
+    },
+    "tests/test_scanner_tools.py": {
+      "contentHash": "c19e2750d924282dcb2552928394b1d133c01cbb7fbed0c53ac10c9b9433120e",
+      "sizeLines": 409,
+      "language": "python"
+    },
+    "tests/test_server_state.py": {
+      "contentHash": "7ec65c49c0e17c3e538d169d3033faa68edd91cda4aabc5364fc8981d669a464",
+      "sizeLines": 83,
+      "language": "python"
+    },
+    "tests/test_settings.py": {
+      "contentHash": "e935313fa50c0f2c86794aeac7df824729d008a9687d3c39d409425e0d1f2822",
+      "sizeLines": 109,
+      "language": "python"
+    },
+    "tests/test_state.py": {
+      "contentHash": "9f730fe75767f38c586a97cd6ba80eab78733600297b14100697ec5325734240",
+      "sizeLines": 76,
+      "language": "python"
+    },
+    "tests/test_table.py": {
+      "contentHash": "27eff1526a5c7cf9509466cadcd49361f0617202d28798e40fa17b2b8ee6c0be",
+      "sizeLines": 351,
+      "language": "python"
+    },
+    "tests/test_trainer_baker.py": {
+      "contentHash": "3fafe083ebc70ef2c9ab1c5e99f6754ccd4c210db99a7f057904f01c9a264488",
+      "sizeLines": 224,
+      "language": "python"
+    }
+  }
+}

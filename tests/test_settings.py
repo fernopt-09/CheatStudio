@@ -97,7 +97,7 @@ def test_fix_ownership_attempts_chown_for_root_owned_paths(monkeypatch, tmp_path
     )
     fix_ownership(root_owned, "alice")
     assert calls, "chown must be attempted for root-owned artifacts"
-    assert all(uid == 1000 and gid == 1000 for _, uid, gid, in calls)
+    assert all(uid == 1000 and gid == 1000 for _, uid, gid in calls)
     chowned = {path for path, _, _ in calls}
     assert root_owned in chowned and root_owned / "artifact.bin" in chowned
 

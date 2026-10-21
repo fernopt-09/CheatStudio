@@ -99,8 +99,10 @@ def test_repeated_scan_new_reuses_attachment(scan_env):
     """libmemscan's reset() does not detach: a second attach would raise ALREADY_ATTACHED."""
     first = _scan_new(scan_env, type="int32", scan_type="exact", value=1000)
     assert first["success"] is True
+    assert "warning" not in first
     second = _scan_new(scan_env, type="int32", scan_type="exact", value=999)
     assert second["success"] is True
+    assert "warning" in second and "discarded" in second["warning"]
     attach_calls = [c for c in scan_env.scancore.memscan.calls if c[0] == "attach"]
     assert attach_calls == [("attach", 100)]
 

@@ -45,6 +45,12 @@ def register(mcp) -> None:
             return _free_memory(SESSION.get_pince(), name=name)
 
     @mcp.tool
+    def list_allocations() -> dict:
+        """List active memory allocations and code caves in the target."""
+        with ENGINE_LOCK:
+            return _list_allocations(SESSION.get_pince())
+
+    @mcp.tool
     def inject_so(path: str) -> dict:
         """Inject a shared library (.so) into the target via gdb + dlopen.
 
@@ -66,9 +72,7 @@ def _allocate_memory(pince, size, executable=True, name=None) -> dict:
     snapshot = STATE.snapshot(pince.debugcore)
     require_attached(snapshot)
     if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= _MAX_ALLOC_SIZE:
-        raise CheatStudioError(
-            f"size must be within 1..{_MAX_ALLOC_SIZE} bytes, got {size!r}"
-        )
+        raise CheatStudioError(f"size must be within 1..{_MAX_ALLOC_SIZE} bytes, got {size!r}")
     alloc_name = _next_auto_name()
     if isinstance(name, str) and name.strip():
         alloc_name = name.strip()
@@ -136,4 +140,53 @@ def _inject_so(pince, path) -> dict:
         "success": True,
         "path": library,
         "message": "library injected — its constructor ran inside the target",
+    }
+
+
+@safe_tool
+def _list_allocations(pince) -> dict:
+    snapshot = STATE.snapshot(pince.debugcore)
+    require_attached(snapshot)
+    allocations = []
+
+    caves = getattr(pince.debugcore, "allocated_cave_chunks", None)
+    if caves is None:
+        caves = getattr(pince.debugcore, "_caves", {})
+    for name, item in caves.items():
+        addr = getattr(item, "address", item[0] if isinstance(item, (tuple, list)) else 0)
+        size = getattr(
+            item, "size", item[1] if isinstance(item, (tuple, list)) and len(item) > 1 else 0
+        )
+        allocations.append(
+            {
+                "name": name,
+                "address": hex(addr),
+                "size": size,
+                "executable": True,
+                "type": "cave",
+            }
+        )
+
+    heaps = getattr(pince.debugcore, "allocated_memory_chunks", None)
+    if heaps is None:
+        heaps = getattr(pince.debugcore, "_allocations", {})
+    for name, item in heaps.items():
+        addr = getattr(item, "address", item[0] if isinstance(item, (tuple, list)) else 0)
+        size = getattr(
+            item, "size", item[1] if isinstance(item, (tuple, list)) and len(item) > 1 else 0
+        )
+        allocations.append(
+            {
+                "name": name,
+                "address": hex(addr),
+                "size": size,
+                "executable": False,
+                "type": "heap",
+            }
+        )
+
+    return {
+        "success": True,
+        "count": len(allocations),
+        "allocations": allocations,
     }

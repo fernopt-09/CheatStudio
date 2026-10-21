@@ -33,14 +33,12 @@ def shield_stdout(log_file: Path) -> int:
     log_file = Path(log_file)
     log_file.parent.mkdir(parents=True, exist_ok=True)
     transport_fd = os.dup(1)
-    log_fd = os.open(log_file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    log_fd = os.open(log_file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o666)
     try:
         os.dup2(log_fd, 1)
     finally:
         os.close(log_fd)
 
-    sys.stdout = io.TextIOWrapper(
-        io.FileIO(transport_fd, "w", closefd=False), write_through=True
-    )
+    sys.stdout = io.TextIOWrapper(io.FileIO(transport_fd, "w", closefd=False), write_through=True)
     _transport_fd = transport_fd
     return transport_fd

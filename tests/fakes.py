@@ -807,8 +807,11 @@ class FakeDebugcore:
         number = str(self._breakpoint_seq)
         self._breakpoints[number] = {
             "expr": expression,
-            "type": "hw breakpoint" if breakpoint_type == BREAKPOINT_TYPE.HARDWARE
-            else "hw-watchpoint" if size > 1 else "breakpoint",
+            "type": "hw breakpoint"
+            if breakpoint_type == BREAKPOINT_TYPE.HARDWARE
+            else "hw-watchpoint"
+            if size > 1
+            else "breakpoint",
             "enabled": "y",
             "address": expression,
             "size": size,
@@ -835,9 +838,7 @@ class FakeDebugcore:
     def add_watchpoint(self, expression, length=4, watchpoint_type=3, on_hit=1):
         self.calls.append(("add_watchpoint", expression, length, watchpoint_type))
         slots = max(1, (int(length) + 7) // 8)  # libpince splits into 8-byte chunks
-        used = sum(
-            1 for record in self._breakpoints.values() if record["type"].startswith("hw")
-        )
+        used = sum(1 for record in self._breakpoints.values() if record["type"].startswith("hw"))
         if used + slots > _HARDWARE_SLOTS:  # mirrors hardware_breakpoint_available()
             return None
         numbers = [

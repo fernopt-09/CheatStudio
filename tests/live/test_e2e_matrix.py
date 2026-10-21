@@ -105,9 +105,7 @@ def _writes_in_window(pince, start, limit):
 def live():
     """Compile the victim once; hold the pid for teardown. Tests drive the tools."""
     if not TARGET_BIN.exists():
-        subprocess.run(
-            ["cc", "-g", "-O0", str(TARGET_SRC), "-o", str(TARGET_BIN)], check=True
-        )
+        subprocess.run(["cc", "-g", "-O0", str(TARGET_SRC), "-o", str(TARGET_BIN)], check=True)
     state: dict = {"pid": None}
     yield state
     pid = state.get("pid")

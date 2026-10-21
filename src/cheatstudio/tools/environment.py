@@ -166,9 +166,7 @@ def _check_gdb(add: Callable[[str, str, str], None]) -> None:
         add("gdb", "error", "gdb not found in PATH — install gdb (with python support)")
         return
     try:
-        proc = subprocess.run(
-            [gdb_path, "--version"], capture_output=True, text=True, timeout=15
-        )
+        proc = subprocess.run([gdb_path, "--version"], capture_output=True, text=True, timeout=15)
         version_line = (proc.stdout.splitlines() or [""])[0]
     except (OSError, subprocess.TimeoutExpired) as exc:
         add("gdb", "error", f"gdb present ({gdb_path}) but not runnable: {exc}")
@@ -206,12 +204,22 @@ def _gdb_embedded_python(gdb_path: str) -> tuple[int, int] | None:
 
 
 def _check_privileges(add: Callable[[str, str, str], None], settings) -> None:
+    from cheatstudio.bridge import is_standalone
+
     ptrace_scope = _read_ptrace_scope()
     if settings.is_root:
         add(
             "debug_privileges",
             "ok",
             f"running as root (SUDO_USER={settings.sudo_user}), ptrace_scope={ptrace_scope}",
+        )
+    elif not is_standalone():
+        elevate_bin = shutil.which("pkexec") or shutil.which("sudo")
+        add(
+            "debug_privileges",
+            "ok",
+            f"dual-daemon mode active (elevation: {elevate_bin or 'none'}), "
+            f"ptrace_scope={ptrace_scope}",
         )
     elif ptrace_scope == 0:
         add(

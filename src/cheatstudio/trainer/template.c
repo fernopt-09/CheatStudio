@@ -70,6 +70,24 @@ static int g_mem_fd = -1;
 static uintptr_t g_bases[MAX_ENTRIES];
 static volatile int g_run = 1;
 
+static int g_pointer_size = 8;
+
+static int detect_target_pointer_size(pid_t pid) {
+    char path[64], header[5];
+    snprintf(path, sizeof(path), "/proc/%d/exe", pid);
+    int fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        if (read(fd, header, 5) == 5) {
+            if (header[0] == 0x7f && header[1] == 'E' && header[2] == 'L' && header[3] == 'F') {
+                close(fd);
+                return (header[4] == 1) ? 4 : 8;
+            }
+        }
+        close(fd);
+    }
+    return 8;
+}
+
 /* --- target discovery -------------------------------------------------- */
 
 static int comm_matches(pid_t pid, const char *name) {
@@ -81,14 +99,18 @@ static int comm_matches(pid_t pid, const char *name) {
     int ok = 0;
     if (fgets(buf, sizeof(buf), f)) {
         buf[strcspn(buf, "\n")] = '\0';
-        ok = (strcmp(buf, name) == 0);
+        if (strcmp(buf, name) == 0) {
+            ok = 1;
+        } else if (strlen(name) >= 15 && strncmp(buf, name, 15) == 0) {
+            ok = 1;
+        }
     }
     fclose(f);
     return ok;
 }
 
 static int cmdline_matches(pid_t pid, const char *name) {
-    char path[64], buf[1024];
+    char path[64], buf[4096];
     snprintf(path, sizeof(path), "/proc/%d/cmdline", pid);
     FILE *f = fopen(path, "r");
     if (!f)
@@ -98,11 +120,19 @@ static int cmdline_matches(pid_t pid, const char *name) {
     if (got == 0)
         return 0;
     buf[got] = '\0';
-    const char *nul = memchr(buf, '\0', got);
-    size_t len = nul ? (size_t)(nul - buf) : got;
-    buf[len] = '\0'; /* first argv token */
-    const char *slash = strrchr(buf, '/');
-    return strcmp(slash ? slash + 1 : buf, name) == 0;
+    size_t i = 0;
+    while (i < got) {
+        const char *arg = buf + i;
+        size_t arg_len = strlen(arg);
+        if (arg_len > 0) {
+            const char *slash = strrchr(arg, '/');
+            const char *base = slash ? slash + 1 : arg;
+            if (strcmp(base, name) == 0)
+                return 1;
+        }
+        i += arg_len + 1;
+    }
+    return 0;
 }
 
 static pid_t find_pid_by_name(const char *name) {
@@ -198,7 +228,7 @@ static uintptr_t resolve_address(const CheatEntry *e, size_t index) {
     uintptr_t addr = g_bases[index] + e->base_offset;
     for (int i = 0; i < e->offsets_count; i++) {
         uint64_t ptr = 0;
-        if (mem_read(addr, &ptr, sizeof(ptr)) != 0)
+        if (mem_read(addr, &ptr, (size_t)g_pointer_size) != 0)
             return 0;
         if (ptr == 0)
             return 0;
@@ -475,6 +505,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "target process '%s' not found\n", g_process_name);
         return 1;
     }
+    g_pointer_size = detect_target_pointer_size(g_target_pid);
     char mem_path[64];
     snprintf(mem_path, sizeof(mem_path), "/proc/%d/mem", g_target_pid);
     g_mem_fd = open(mem_path, O_RDWR);

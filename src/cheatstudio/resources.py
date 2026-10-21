@@ -36,18 +36,63 @@ def _resource_json(fn, **kwargs) -> str:
 
 def _env_status() -> dict:
     """check_environment with a 60 s TTL cache (it probes gdb + bootstraps)."""
+    from cheatstudio.bridge import get_bridge_client, is_standalone
+
     with _env_lock:
         cached = _env_cache["payload"]
         if cached is not None and time.monotonic() - _env_cache["ts"] < _ENV_TTL_SECONDS:
             return cached
-    try:
-        payload = _collect()
-    except Exception as exc:  # noqa: BLE001 — diagnostics must never raise
-        payload = error_result(exc)
+    payload = None
+    if not is_standalone():
+        bridge = get_bridge_client()
+        if bridge.is_engine_alive():
+            try:
+                res = bridge.client.call("check_environment", timeout=5.0)
+                if isinstance(res, dict):
+                    payload = res
+            except Exception:
+                pass
+    if payload is None:
+        try:
+            payload = _collect()
+        except Exception as exc:  # noqa: BLE001 — diagnostics must never raise
+            payload = error_result(exc)
     with _env_lock:
         _env_cache["payload"] = payload
         _env_cache["ts"] = time.monotonic()
     return payload
+
+
+def _fetch_server_state() -> dict:
+    from cheatstudio.bridge import get_bridge_client, is_standalone
+
+    if is_standalone():
+        return _get_server_state()
+    bridge = get_bridge_client()
+    if bridge.is_engine_alive():
+        try:
+            res = bridge.client.call("get_server_state", timeout=2.0)
+            if isinstance(res, dict) and res.get("success") is not False:
+                return res
+        except Exception:
+            pass
+    return _get_server_state()
+
+
+def _fetch_table_state() -> dict:
+    from cheatstudio.bridge import get_bridge_client, is_standalone
+
+    if is_standalone():
+        return _freeze_list()
+    bridge = get_bridge_client()
+    if bridge.is_engine_alive():
+        try:
+            res = bridge.client.call("freeze_list", timeout=2.0)
+            if isinstance(res, dict) and res.get("success") is not False:
+                return res
+        except Exception:
+            pass
+    return _freeze_list()
 
 
 def register(mcp) -> None:
@@ -60,7 +105,7 @@ def register(mcp) -> None:
         "machine position, scan session, freeze registry and last table file.",
     )
     def state_resource() -> str:
-        return _resource_json(_get_server_state)
+        return _resource_json(_fetch_server_state)
 
     @mcp.resource(
         "table://current",
@@ -71,7 +116,7 @@ def register(mcp) -> None:
         "target value, freeze mode and enabled flag (same shape as freeze_list).",
     )
     def table_resource() -> str:
-        return _resource_json(_freeze_list)
+        return _resource_json(_fetch_table_state)
 
     @mcp.resource(
         "env://status",

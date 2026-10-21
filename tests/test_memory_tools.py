@@ -369,3 +369,73 @@ def test_inspect_struct_basic(mem_env):
 def test_inspect_struct_invalid_params(mem_env):
     assert _inspect_struct(mem_env, addr="0x1000", size=2)["success"] is False
     assert _inspect_struct(mem_env, addr="0x1000", size=32, step=3)["success"] is False
+
+
+def test_inspect_struct_rodata_vtable_and_rtti_and_true_module_base(mem_env):
+    # Multi-segment ELF layout:
+    # 0x400000 - 0x401000 r--p (ELF header, offset 0)
+    # 0x401000 - 0x450000 r-xp (.text, offset 0x1000)
+    # 0x450000 - 0x460000 r--p (.rodata / .data.rel.ro, offset 0x50000) -> VTables live here!
+    mem_env.utils.regions = [
+        ("00400000", "00401000", "r--p", "00000000", "08:01", "1", "/usr/bin/game.exe"),
+        ("00401000", "00450000", "r-xp", "00001000", "08:01", "1", "/usr/bin/game.exe"),
+        ("00450000", "00460000", "r--p", "00050000", "08:01", "1", "/usr/bin/game.exe"),
+        ("20000000", "30000000", "rw-p", "00000000", "00:00", "0", "[heap]"),
+    ]
+    dc = mem_env.debugcore
+    # Set up Itanium C++ ABI RTTI in .rodata:
+    # Mangled name string at 0x450500: "11SquadLeader\x00"
+    dc.mem_write(0x450500, b"11SquadLeader\x00")
+    # typeinfo struct at 0x450400: [+0: vtable_for_class_type_info, +8: name_ptr=0x450500]
+    dc.mem_write(0x450400, struct.pack("<QQ", 0, 0x450500))
+    # VTable header at 0x4500f0: [-16: offset_to_top=0, -8: typeinfo_ptr=0x450400]
+    # VTable start at 0x450100: [+0: first virtual fn -> 0x401234 in .text]
+    dc.mem_write(0x4500F0, struct.pack("<QQQ", 0, 0x450400, 0x401234))
+
+    # Entity object at 0x8000:
+    # +0x00: VTable pointer -> 0x450100 (in .rodata r--p, offset from module base = 0x50100)
+    # +0x08: Direct code pointer -> 0x402000 (in .text r-xp, offset from module base = 0x2000)
+    dc.mem_write(0x8000, struct.pack("<QQ", 0x450100, 0x402000))
+
+    result = _inspect_struct(mem_env, addr="0x8000", size=16, step=8)
+    assert result["success"] is True
+    f0, f1 = result["fields"]
+
+    # Field 0: VTable in r--p recognized as vtable/code, offset relative to 0x400000 (0x50100),
+    # with demangled RTTI class name "SquadLeader"
+    assert f0["pointer"]["type"] == "vtable/code"
+    assert "game.exe+0x50100" in f0["pointer"]["description"]
+    assert f0["pointer"].get("class_name") == "SquadLeader"
+    assert "SquadLeader" in f0["pointer"]["description"]
+
+    # Field 1: Code pointer in .text (0x402000) reports offset 0x2000 from module base 0x400000,
+    # NOT 0x1000 from .text region start!
+    assert f1["pointer"]["type"] == "vtable/code"
+    assert "game.exe+0x2000" in f1["pointer"]["description"]
+
+
+def test_compare_structs_finds_discriminating_offsets(mem_env):
+    from cheatstudio.tools.memory import _compare_structs
+
+    dc = mem_env.debugcore
+    # Player 1 at 0x8000: team_id=1 at +0x00, hp=100.0 at +0x04
+    # Player 2 at 0x8100: team_id=1 at +0x00, hp=80.0 at +0x04
+    # Enemy 1  at 0x8200: team_id=2 at +0x00, hp=50.0 at +0x04
+    dc.mem_write(0x8000, struct.pack("<if", 1, 100.0))
+    dc.mem_write(0x8100, struct.pack("<if", 1, 80.0))
+    dc.mem_write(0x8200, struct.pack("<if", 2, 50.0))
+
+    res = _compare_structs(
+        mem_env,
+        group_a=["0x8000", "0x8100"],
+        group_b=["0x8200"],
+        size=8,
+        step=4,
+    )
+    assert res["success"] is True
+    offsets = {item["offset"]: item for item in res["offsets"]}
+    assert offsets["+0x000"]["classification"] == "same_in_a_diff_in_b"
+    assert offsets["+0x000"]["group_a_int32"] == [1, 1]
+    assert offsets["+0x000"]["group_b_int32"] == [2]
+    assert offsets["+0x004"]["classification"] == "varies"
+

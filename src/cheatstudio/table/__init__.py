@@ -83,13 +83,10 @@ class TableManager:
         suffix = Path(path).suffix.lower()
         if suffix == ".ct":
             format_name = "ce"
-            text = '<?xml version="1.0" encoding="utf-8"?>\n' + ce_table.render_ce_table(raw)
-            payload: bytes | str = text
+            payload: bytes | str = ce_table.render_ce_table(raw)
         elif suffix == ".pct":
             format_name = "pince"
-            payload = json.dumps(
-                pince_table.render_pince_table(raw, process_name), indent=2
-            )
+            payload = json.dumps(pince_table.render_pince_table(raw, process_name), indent=2)
         else:
             format_name = NATIVE_FORMAT
             payload = json.dumps(

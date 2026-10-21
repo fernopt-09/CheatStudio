@@ -31,6 +31,7 @@ def register(mcp) -> None:
         addr: str,
         type: str,
         value,
+        offsets: list[int] | None = None,
         description: str = "",
         freeze_type: str = "default",
         enable: bool = True,
@@ -38,7 +39,8 @@ def register(mcp) -> None:
         """Freeze a value at addr (CE 'freeze'): hold, allow_increase or allow_decrease.
 
         addr is a hex address, module+offset or gdb expression (resolved once,
-        now). type: int8..int64, uint8..uint64, float, double, string, bytes.
+        now). offsets is an optional list of pointer offsets for dynamic values.
+        type: int8..int64, uint8..uint64, float, double, string, bytes.
         freeze_type 'default' rewrites the target value every 100 ms;
         'allow_increase' only writes while the game value is below the target
         (value may grow, never shrink), 'allow_decrease' is the mirror. The
@@ -50,6 +52,7 @@ def register(mcp) -> None:
                 addr=addr,
                 type=type,
                 value=value,
+                offsets=offsets,
                 description=description,
                 freeze_type=freeze_type,
                 enable=enable,
@@ -85,7 +88,14 @@ def _serialize_entry(entry: FreezeEntry) -> dict:
 
 @safe_tool
 def _freeze_add(
-    pince, addr, type, value, description="", freeze_type="default", enable=True
+    pince,
+    addr,
+    type,
+    value,
+    offsets=None,
+    description="",
+    freeze_type="default",
+    enable=True,
 ) -> dict:
     snapshot = STATE.snapshot(pince.debugcore)
     require_attached(snapshot)
@@ -119,6 +129,7 @@ def _freeze_add(
             "string/bytes entries only support freeze_type 'default'",
         )
     parsed_value = parse_typed_value(type_name, value)
+    offsets_list = [int(x) for x in (offsets or [])]
 
     resolved = resolve_address(addr, pince)
     entry = FREEZE_MANAGER.add(
@@ -128,6 +139,7 @@ def _freeze_add(
             # re-resolves on a table reload (gdb symbol strings may not).
             address_expr=str(addr),
             resolved_address=resolved.address,
+            offsets=offsets_list,
             type_name=type_name,
             target_value=parsed_value,
             freeze_type=freeze_type_name,
@@ -141,6 +153,7 @@ def _freeze_add(
         "id": entry.id,
         "address": hex(resolved.address),
         "symbol": resolved.symbol,
+        "offsets": offsets_list,
         "type": type_name,
         "value": parsed_value,
         "freeze_type": freeze_type_name,

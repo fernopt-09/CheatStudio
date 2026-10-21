@@ -63,8 +63,9 @@ def test_native_save_load_roundtrip(table_env):
     pince, tmp_path = table_env
     from cheatstudio.tools.freeze import _freeze_add
 
-    added = _freeze_add(pince, addr="a.out+0x40", type="int32", value=1337,
-                        description="Gold", enable=True)
+    added = _freeze_add(
+        pince, addr="a.out+0x40", type="int32", value=1337, description="Gold", enable=True
+    )
     assert added["success"] is True
 
     path = str(tmp_path / "table.json")
@@ -140,9 +141,7 @@ def test_load_garbage_file_is_structured_error(table_env, tmp_path):
     path.write_bytes(b"\x00\x01\x02")
     result = _table_load(None, path=str(path))
     assert result["success"] is False
-    assert "unrecognized" in result["error"] or "tables must" in result.get(
-        "corrective_action", ""
-    )
+    assert "unrecognized" in result["error"] or "tables must" in result.get("corrective_action", "")
     missing = _table_load(None, path=str(tmp_path / "nope.json"))
     assert missing["success"] is False and "cannot read" in missing["error"]
 
@@ -190,3 +189,163 @@ def test_pct_import_through_load(table_env):
     # needs a live session; covered by the live smoke)
     assert loaded["disabled"] == 1
     assert entry.enabled is False
+
+
+def test_offline_load_then_attach_preserves_entries(table_env, tmp_path):
+    _pince, _ = table_env
+    path = tmp_path / "table.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "format": "cheatstudio-table",
+                "entries": [
+                    {
+                        "description": "Gold",
+                        "address_expr": "a.out+0x1000",
+                        "resolved_address": 0x401000,
+                        "type_name": "int32",
+                        "target_value": 500,
+                        "offsets": [],
+                        "freeze_type": "default",
+                        "enabled": True,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Simulate loading offline
+    table_tools.FREEZE_MANAGER.clear()
+    table_tools.FREEZE_MANAGER.set_target(None)
+    loaded = _table_load(None, path=str(path))
+    assert loaded["success"] is True
+    assert table_tools.FREEZE_MANAGER.stats()["total"] == 1
+
+    #Attaching triggers reset_for_process_change()
+    from cheatstudio.state import STATE
+
+    STATE.reset_for_process_change()
+
+    # The loaded entry is preserved
+    assert table_tools.FREEZE_MANAGER.stats()["total"] == 1
+    entry = table_tools.FREEZE_MANAGER.entries()[0]
+    assert entry.description == "Gold"
+
+
+def test_ce_save_load_roundtrip_all_numeric_types(table_env):
+    pince, tmp_path = table_env
+    from cheatstudio.tools.freeze import _freeze_add
+
+    all_types = (
+        "int8",
+        "uint8",
+        "int16",
+        "uint16",
+        "int32",
+        "uint32",
+        "int64",
+        "uint64",
+        "float",
+        "double",
+    )
+    for idx, tname in enumerate(all_types):
+        added = _freeze_add(
+            pince,
+            addr=f"a.out+{hex(0x40 + idx * 8)}",
+            type=tname,
+            value=42,
+            description=f"val_{tname}",
+        )
+        assert added["success"] is True
+
+    path = str(tmp_path / "exported.ct")
+    saved = _table_save(pince, path=path)
+    assert saved["success"] is True
+    assert saved["format"] == "ce"
+    assert saved["count"] == 10
+
+    table_tools.FREEZE_MANAGER.clear()
+    loaded = _table_load(pince, path=path)
+    assert loaded["success"] is True
+    assert loaded["format"] == "ce"
+    assert loaded["imported"] == 10
+
+
+def test_offline_load_then_attach_reresolves_and_binds_target(table_env, tmp_path, monkeypatch):
+    pince, _ = table_env
+    from cheatstudio.tools import process as process_tools
+    from cheatstudio.tools.freeze import _freeze_toggle
+    from cheatstudio.tools.process import _attach
+
+    path = tmp_path / "table.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "format": "cheatstudio-table",
+                "entries": [
+                    {
+                        "description": "Gold",
+                        "address_expr": "a.out+0x1000",
+                        "resolved_address": 0x999999,  # stale address from previous run
+                        "type_name": "int32",
+                        "target_value": 500,
+                        "offsets": [],
+                        "freeze_type": "default",
+                        "enabled": False,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # 1. Load offline (no target attached)
+    pince.debugcore.currentpid = -1
+    table_tools.FREEZE_MANAGER.clear()
+    table_tools.FREEZE_MANAGER.set_target(None)
+    loaded = _table_load(None, path=str(path))
+    assert loaded["success"] is True
+
+    # 2. Now attach to pid 100 (where a.out base is 0x400000)
+    monkeypatch.setattr("cheatstudio.freeze.FREEZE_MANAGER", table_tools.FREEZE_MANAGER)
+    monkeypatch.setattr(process_tools, "_tracer_pid", lambda pid: 999)
+    res = _attach(pince, pid_or_name="100")
+    assert res["success"] is True
+
+    # Entry address should be re-resolved to 0x400000 + 0x1000 = 0x401000
+    entry = table_tools.FREEZE_MANAGER.entries()[0]
+    assert entry.resolved_address == 0x401000
+    assert table_tools.FREEZE_MANAGER._pid == 100
+
+    # 3. Enabling the entry via freeze_toggle starts the freeze worker
+    toggled = _freeze_toggle(entry.id, True)
+    assert toggled["enabled"] is True
+    assert table_tools.FREEZE_MANAGER.is_running() is True
+
+
+def test_table_save_fixes_ownership_when_root(table_env, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    pince, _ = table_env
+    from cheatstudio.tools.freeze import _freeze_add
+
+    _freeze_add(pince, addr="a.out+0x40", type="int32", value=100, description="hp")
+    chowned = []
+    monkeypatch.setattr(
+        table_tools,
+        "fix_ownership",
+        lambda path, user: chowned.append((str(path), user)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        SESSION,
+        "settings",
+        replace(SESSION.settings, is_root=True, sudo_user="testuser"),
+    )
+    out = tmp_path / "owned.json"
+    saved = _table_save(pince, path=str(out))
+    assert saved["success"] is True
+    assert chowned == [(str(out), "testuser")]
+
+
